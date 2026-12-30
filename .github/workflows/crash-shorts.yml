@@ -1,0 +1,53 @@
+name: CRASH Shorts
+
+on:
+  schedule:
+    - cron: "23,53 * * * *"   # GitHub skips many of these; a short check, and work only when a new recording waits
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: crash-shorts
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Is there a new recording?
+        id: gate
+        timeout-minutes: 12
+        run: |
+          for i in 1 2 3; do pip install -q requests numpy pillow google-api-python-client google-auth && break || sleep 15; done
+          python main.py check
+      - name: Install tools
+        if: steps.gate.outputs.due == 'true'
+        run: |
+          for i in 1 2 3; do command -v ffmpeg >/dev/null && break; timeout 200 sudo apt-get install -y -qq --no-install-recommends ffmpeg && break || (timeout 120 sudo apt-get update -qq; sleep 5); done
+          ffmpeg -version | head -1
+          mkdir -p assets
+          for i in 1 2 3; do curl -sSfL -o assets/Baloo2.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/baloo2/Baloo2%5Bwght%5D.ttf' && break || sleep 10; done
+          [ -s assets/Baloo2.ttf ]
+      - name: Make the Shorts
+        if: steps.gate.outputs.due == 'true'
+        run: python main.py
+      - name: Keep the schedule alive
+        if: always() && github.event_name == 'schedule'
+        run: |
+          [ "$(date +%d)" = "$(cat last-month-day.txt 2>/dev/null)" ] && exit 0
+          case "$(date +%d)" in 01|15) ;; *) exit 0 ;; esac
+          date +%d > last-month-day.txt
+          git config user.name "crash-bot"; git config user.email "bot@users.noreply.github.com"
+          git add last-month-day.txt && git commit -qm "Still running" && git push || true
