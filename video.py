@@ -1,0 +1,90 @@
+"""Finds loud, busy moments in a recording and renders them as 1080x1920 Shorts."""
+import json, os, subprocess
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+HERE = os.path.dirname(os.path.abspath(__file__)); FONT = os.path.join(HERE, 'assets', 'Baloo2.ttf'); LOGO = os.path.join(HERE, 'assets', 'logo.png')
+W, H = 1080, 1920; GAME = 1080                    # the game fills a square in the middle; the crosshair stays in the centre
+def run(*a):
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *map(str, a)], capture_output=True, text=True)
+    if r.returncode: raise RuntimeError('ffmpeg: ' + r.stderr[-600:])
+def probe(p):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height:stream_side_data=rotation', '-of', 'json', p], capture_output=True, text=True)
+    d = json.loads(r.stdout or '{}'); v = next((s for s in d.get('streams', []) if s['codec_type'] == 'video'), None)
+    if not v: raise RuntimeError('no picture in this file')
+    w, h = v['width'], v['height']; rot = next((abs(int(x['rotation'])) for x in v.get('side_data_list', []) if 'rotation' in x), 0)
+    return {'dur': float(d['format']['duration']), 'w': h if rot % 180 else w, 'h': w if rot % 180 else h, 'audio': any(s['codec_type'] == 'audio' for s in d['streams'])}
+def energy(src, dur):
+    """One number per 0.1 second: how many sharp sounds (shots, blasts) and how loud."""
+    n = int(dur * 10) + 1
+    if not probe(src)['audio']: return np.zeros(n)
+    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-af', 'highpass=f=900', '-f', 's16le', '-'], stdout=subprocess.PIPE); e = []
+    while True:
+        b = p.stdout.read(160 * 2 * 6000)          # 10 ms steps, one minute at a time, so a long recording fits in memory
+        if not b: break
+        x = np.frombuffer(b[:len(b) // 320 * 320], np.int16).astype(np.float32).reshape(-1, 160); e.append(np.sqrt((x ** 2).mean(1) + 1))
+    p.wait(); e = np.concatenate(e) if e else np.ones(10); l = np.log(e); hit = np.maximum(0, np.diff(l, prepend=l[0]) - .5) * (e > np.percentile(e, 60))
+    m = len(l) // 10; l, hit = l[:m * 10].reshape(m, 10).mean(1), hit[:m * 10].reshape(m, 10).sum(1)
+    z = lambda v: (v - np.median(v)) / (v.std() + 1e-6)
+    s = np.clip(z(hit), 0, 6) + .5 * np.clip(z(l), 0, 4); return np.pad(s, (0, max(0, n - m)))[:n]
+def candidates(src, dur, k, size=45.):
+    if dur <= size + 5: return [{'start': 0., 'end': dur}]
+    s = np.convolve(energy(src, dur), np.ones(150) / 150, 'same'); s = s + np.linspace(0, 1e-6, len(s)); out = []
+    while len(out) < k and s.max() > 0:
+        c = int(s.argmax()) / 10; a = min(max(0., c - size * .6), dur - size)       # the build-up before the noise matters
+        if s[int(c * 10)] < .02 and out: break
+        out.append({'start': round(a, 1), 'end': round(a + size, 1)}); s[max(0, int((c - 32) * 10)):int((c + 32) * 10)] = -1
+    if len(out) < 3: out = [{'start': round(t, 1), 'end': round(t + size, 1)} for t in np.linspace(0, dur - size, min(k, max(1, int(dur // size))))]    # silent recording: spread over all of it
+    return sorted(out, key=lambda c: c['start'])
+def preview(src, c, out):
+    run('-ss', c['start'], '-i', src, '-t', c['end'] - c['start'], '-vf', 'scale=-2:360,fps=6', '-c:v', 'libx264', '-preset', 'veryfast', '-b:v', '230k', '-maxrate', '260k', '-bufsize', '500k', '-pix_fmt', 'yuv420p', '-ac', '1', '-ar', '16000', '-c:a', 'aac', '-b:a', '32k', '-map', '0:v:0', '-map', '0:a:0?', out)
+    return out
+def font(size):
+    f = ImageFont.truetype(FONT, size)
+    try: f.set_variation_by_axes([800])
+    except OSError: pass
+    return f
+def text(s, path, size, fill, width=960, box=None, rows=2):
+    """A line or two of fat outlined text as a transparent picture."""
+    while True:
+        f = font(size); lines, cur = [], ''
+        for w in s.split():
+            if cur and f.getlength(cur + ' ' + w) > width: lines.append(cur); cur = w
+            else: cur = (cur + ' ' + w).strip()
+        lines.append(cur)
+        if len(lines) <= rows and max(map(f.getlength, lines)) <= width or size < 40: break
+        size -= 4
+    lh = int(size * 1.08); im = Image.new('RGBA', (W, lh * len(lines) + 60)); d = ImageDraw.Draw(im)
+    for i, l in enumerate(lines):
+        y = 30 + i * lh + lh // 2; w = f.getlength(l)
+        if box: d.rounded_rectangle([(W - w) / 2 - 30, y - lh / 2 - 2, (W + w) / 2 + 30, y + lh / 2 + 2], 22, fill=box)
+        d.text((W / 2, y + size * .06), l, font=f, fill=fill, anchor='mm', stroke_width=0 if box else max(6, size // 11), stroke_fill='black')
+    im.save(path); return im.height
+def frame(path):
+    """What stays on screen: logo and name on top, a thin strip below."""
+    im = Image.new('RGBA', (W, H)); d = ImageDraw.Draw(im); y = (H - GAME) // 2
+    d.rectangle([0, y - 8, W, y], fill='#22B8FF'); d.rectangle([0, y + GAME, W, y + GAME + 8], fill='#22B8FF')
+    if os.path.exists(LOGO):
+        g = Image.open(LOGO).convert('RGBA').resize((104, 104)); m = Image.new('L', (104, 104)); ImageDraw.Draw(m).ellipse([0, 0, 103, 103], fill=255); im.paste(g, (W // 2 - 238, 92), m)
+    d.text((W // 2 - 116, 146), 'CRASH IS LIVE', font=font(56), fill='white', anchor='lm', stroke_width=5, stroke_fill='black')
+    im.save(path)
+def render(src, o, out):
+    """o: start, end, peak (seconds inside the cut), hook, captions."""
+    i = probe(src); T = o['end'] - o['start']; tmp = os.path.dirname(out); top = (H - GAME) // 2; frame(f'{tmp}/frame.png')
+    if i['w'] > i['h']:                             # a wide recording: square cut from the middle, a quick zoom at the peak
+        z = f"(1+0.16*between(t\\,{o['peak']:.2f}\\,{o['peak'] + 1.6:.2f})*min(1\\,(t-{o['peak']:.2f})*6))"
+        game = f"[a]crop='min(iw,ih)':ih,scale=w='2*trunc({GAME}*{z}/2)':h='2*trunc({GAME}*{z}/2)':eval=frame:flags=bicubic,crop={GAME}:{GAME}[g]"
+        game_y = top
+    else: game = f'[a]scale={W}:{H}:force_original_aspect_ratio=decrease[g]'; game_y = '(H-h)/2'
+    hh = text(o['hook'].upper(), f'{tmp}/hook.png', 104, '#FFE11A'); ins = ['-ss', f"{o['start']:.2f}", '-t', f'{T:.2f}', '-i', src, '-i', f'{tmp}/frame.png', '-i', f'{tmp}/hook.png']
+    fc = f"[0:v:0]setpts=PTS-STARTPTS,fps=30,split[a][b];[b]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,gblur=sigma=14,eq=brightness=-0.16:saturation=1.25,scale={W}:{H}[bg];{game};[bg][g]overlay=(W-w)/2:{game_y}[v0];[v0][1:v]overlay=0:0[v1];[v1][2:v]overlay=0:{top - hh // 2 - 90}:enable='lt(t,3.1)'[v2]"; v = 'v2'
+    for n, c in enumerate(o['captions']):
+        p = f'{tmp}/cap{n}.png'; text(c['text'], p, 76, 'white', rows=2); ins += ['-i', p]
+        fc += f";[{v}][{n + 3}:v]overlay=0:{top + GAME + 30}:enable='between(t,{c['start']},{c['end']})'[c{n}]"; v = f'c{n}'
+    fc += f";[{v}]format=yuv420p[vo]"
+    # a soft own-made thump at the peak; no music, so no copyright claim from it
+    thump = f"aevalsrc='0.55*sin(2*PI*(52+70*exp(-t*16))*t)*exp(-t*7)':d=0.8:s=48000,adelay={int(o['peak'] * 1000)}:all=1,aformat=channel_layouts=stereo[th]"
+    game_a = f'[0:a:0]asetpts=PTS-STARTPTS,aresample=48000:async=1,aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[ga]' if i['audio'] else f'anullsrc=r=48000:cl=stereo:d={T:.2f}[ga]'
+    fc += f';{thump};{game_a};[ga][th]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,afade=t=out:st={T - .3:.2f}:d=0.3[ao]'
+    run(*ins, '-filter_complex', fc, '-map', '[vo]', '-map', '[ao]', '-t', f'{T:.2f}', '-r', 30, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 20, '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out)
+    p = probe(out)
+    if abs(p['dur'] - T) > 1 or (p['w'], p['h']) != (W, H): raise RuntimeError(f'the Short came out wrong: {p}')
