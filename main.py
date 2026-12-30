@@ -111,14 +111,15 @@ def models():
         pick = lambda p: sorted([n for n in have if re.fullmatch(p, n)], key=ver, reverse=True)
         _models = pick(r'gemini-[\d.]+-flash')[:5] + pick(r'gemini-[\d.]+-flash-lite')[:2]; log('Gemini models:', _models)
     return _models
-def gemini(prompt, clips):
+def gemini(prompt, clips, lite=False):
+    """The small lite models guess too much about video: only for a recording that has waited half a day."""
     parts = []
     for i, c in enumerate(clips, 1): parts += [{'text': f'CLIP {i}:'}, {'inline_data': {'mime_type': 'video/mp4', 'data': base64.b64encode(open(c, 'rb').read()).decode()}, 'video_metadata': {'fps': 2}}]
     body = {'contents': [{'role': 'user', 'parts': parts + [{'text': prompt}]}], 'generationConfig': {'temperature': 0.4, 'responseMimeType': 'application/json'}}
     why = ''
     for turn in range(4):
-        for m in list(models()):
-            try: r = requests.post(f'{GEM}models/{m}:generateContent', json=body, headers={'x-goog-api-key': os.environ['GEMINI_API_KEY']}, timeout=400)
+        for m in [m for m in models() if lite or 'lite' not in m]:
+            try: r = requests.post(f'{GEM}models/{m}:generateContent', json=body, headers={'x-goog-api-key': os.environ['GEMINI_API_KEY']}, timeout=300)
             except requests.RequestException as x: why = type(x).__name__; log('Gemini', m, why); continue
             if r.ok:
                 t = ''.join(p.get('text', '') for p in ((r.json().get('candidates') or [{}])[0]).get('content', {}).get('parts', []) if not p.get('thought'))
@@ -126,22 +127,30 @@ def gemini(prompt, clips):
                 except ValueError: why = m + ': bad JSON'; log('Gemini', why); continue
             quota = ', '.join(sorted(set(re.findall(r'"quotaId": *"([^"]+)"', r.text)))); why = f'{m}: {r.status_code} {quota}'; log('Gemini', why, r.text[:200] if r.status_code == 400 else '')
             if r.status_code == 404 or 'PerDay' in quota: models().remove(m)
-        if not models(): break
+        if not any(lite or 'lite' not in m for m in models()): break
         time.sleep(40 + 40 * turn)
     raise Busy('Gemini did not answer: ' + why)
-def prompt_for(n, titles):
+def prompt_for(n, titles, name):
     return f"""These {n} clips are from one BGMI (Battlegrounds Mobile India) gameplay recording of the Hindi YouTube channel "CRASH is Live". Pick the moments that make a good YouTube Short.
+The player named the recording: "{name}". Use what it says (mode, weapon, challenge) in titles if the picture agrees.
 Answer with a JSON list, one object per clip, in clip order:
-{{"clip": 1, "score": 0-10, "start": seconds, "end": seconds, "peak": seconds, "what": str, "hook": str, "title": str, "summary": str, "tags": [str], "captions": [{{"start": seconds, "end": seconds, "text": str}}]}}
+{{"clip": 1, "score": 0-10, "start": seconds, "end": seconds, "peak": seconds, "what": str, "result_text": str, "hook": str, "title": str, "summary": str, "tags": [str], "captions": [{{"start": seconds, "end": seconds, "text": str}}]}}
 - score: 8+ = clear kill, knock, clutch, funny or surprising moment that a stranger would watch to the end. 5-7 = decent fight. Below 5 = looting, running, menus, lobby, or nothing to see. Be strict.
 - start, end: cut so that the action begins within 2 seconds and the clip stops 1 to 2 seconds after the result. 12 to 40 seconds long. "peak" is the most exciting instant. All times count from the start of that clip.
-- what: only what is really visible, one sentence in English.
+- what: only what is really visible, one sentence in English: weapon, place, who is knocked, how the score on top changes.
+- result_text: the exact words on screen that show the match or round was won, such as WINNER or VICTORY. Empty if no such words appear; then never say anything about winning, victory, a squad wipe or a clutch.
 - hook: text for the first 3 seconds, max 32 characters, simple Hinglish in Roman script, makes people wait for the result. No emoji.
-- title: max 70 characters, Hinglish in Roman script, contains "BGMI", natural search words, true to the clip. No emoji, no hashtags. Not one of these: {json.dumps(titles[:60], ensure_ascii=False)}
+- title: 30 to 70 characters, a natural HINGLISH sentence in Roman script (Hindi words such as kaise, ne, ko, kiya, gaya, se, me), never plain English, contains "BGMI", names the weapon or the situation, true to the clip. Style: "BGMI M24 Se Do Bande Ek Saath Kaise Maare", "Ghar Ke Peeche Chhupa Tha Enemy, BGMI TDM". No emoji, no hashtags. Not one of these: {json.dumps(titles[:60], ensure_ascii=False)}
 - summary: 2 sentences in Hinglish. tags: 6 to 10.
 - captions: what the player really says, in Roman Hinglish, max 34 characters each. If nobody speaks clearly, give 2 to 4 short comments on what is seen at that second. Never two at the same time.
 HONESTY: never invent a number of kills, a rank, a player name or a win that the picture does not show. Never write hack, mod, free UC, 100% or guaranteed. No swear words; leave such words out of captions.
 If a clip is not BGMI, still judge it by the same rules and name the real game only if you are sure."""
+HINDI = re.compile(r'\b(ka|ki|ke|ko|ne|se|me|mein|par|pe|hai|ho|tha|the|thi|kiya|kaise|kya|kyu|gaya|gaye|gayi|diya|liya|maara|maare|mara|mila|aaya|aaye|ek|do|teen|bhi|hi|nahi|jab|phir|wala|wale|karo|dekho)\b', re.I)
+WON = re.compile(r'\b(victory|jeet\w*|win|won|winner|squad wipe|wipe|clutch|ace|chicken dinner|champion)\b', re.I)
+def verify_prompt(items):
+    return f"""These {len(items)} clips are finished YouTube Shorts from a BGMI recording, and below is the text written for them. Watch each clip and compare every line with the picture.
+{json.dumps(items, ensure_ascii=False)}
+Answer with the same JSON list, same fields, same order. Rewrite each hook, title, summary and caption that says something the clip does not show at that second (kills, knocks, winning, enemy numbers, weapon), and remove a caption when nothing true and interesting can be said. Leave correct lines unchanged. Keep simple Hinglish in Roman script, no emoji, the same length limits (hook 32, title 70, caption 34 characters), and "BGMI" in the title. result_text only if those words really stand on the screen."""
 BAD = re.compile(r'\b(hack|hacker|mod apk|free uc|100%|guarantee\w*|aimbot|cheat\w*)', re.I)
 def clean(x, n): return ' '.join(re.sub(r'[<>#\U00010000-\U0010ffff\u2600-\u27bf]', '', str(x or '')).split())[:n].strip()
 def checked(a, cands, titles):
@@ -154,7 +163,9 @@ def checked(a, cands, titles):
         if int(x['clip']) < 1 or score < 5: continue
         s = min(max(0, s), max(0, ln - 12)); e = min(ln, max(e, s + 12), s + 40); p = min(max(s + 1, p), e - .5)
         t, h = clean(x.get('title'), 80), clean(x.get('hook'), 36)
+        won = bool(clean(x.get('result_text'), 60))
         if not t or not h or BAD.search(t + ' ' + h): continue
+        if not HINDI.search(t) or not won and WON.search(t + ' ' + h): log('left out, title or hook not good:', t, '|', h); continue
         if 'bgmi' not in t.lower() and len(t) < 70: t = 'BGMI ' + t
         if t.lower() in [q.lower() for q in titles + [o['title'] for o in out]]: t += ' Part 2'
         caps, last = [], 3.2                             # the hook owns the first seconds
@@ -162,8 +173,8 @@ def checked(a, cands, titles):
             try: a1, b1 = float(k['start']) - s, float(k['end']) - s
             except (KeyError, TypeError, ValueError): continue
             w = clean(k.get('text'), 40); a1 = max(a1, last); b1 = min(max(b1, a1 + 1), a1 + 4, e - s)
-            if w and not BAD.search(w) and b1 - a1 >= .6: caps.append({'start': round(a1, 2), 'end': round(b1, 2), 'text': w}); last = b1 + .05
-        out.append({'score': score, 'start': c['start'] + s, 'end': c['start'] + e, 'peak': p - s, 'hook': h, 'title': t, 'summary': clean(x.get('summary'), 400), 'what': clean(x.get('what'), 200),
+            if w and not BAD.search(w) and (won or not WON.search(w)) and b1 - a1 >= .6: caps.append({'start': round(a1, 2), 'end': round(b1, 2), 'text': w}); last = b1 + .05
+        out.append({'score': score, 'start': c['start'] + s, 'end': c['start'] + e, 'peak': p - s, 'hook': h, 'title': t, 'summary': clean(x.get('summary'), 400) if won or not WON.search(str(x.get('summary'))) else '', 'result_text': clean(x.get('result_text'), 60), 'what': clean(x.get('what'), 200),
                     'tags': [clean(q, 40) for q in x.get('tags') or [] if clean(q, 40) and not BAD.search(str(q))][:10], 'captions': caps})
     return sorted(out, key=lambda o: -o['score'])
 def meta(o):
@@ -196,7 +207,21 @@ def make(yt, bk, f, src, rows, vids, cfg):
     cands = video.candidates(src, dur, 8); log('Moments to look at:', [(round(c['start']), round(c['end'])) for c in cands])
     clips = [video.preview(src, c, f'{WORK}/look{i}.mp4') for i, c in enumerate(cands)]
     titles = [re.sub(r'\s*#\w+', '', v['title']) for v in vids.values()]
-    cuts = checked(gemini(prompt_for(len(clips), titles), clips), cands, titles); n = len(mine)
+    lite = f.get('createdTime', '9') < (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=12)).strftime('%Y-%m-%dT%H:%M:%S')
+    ask = prompt_for(len(clips), titles, clean(os.path.splitext(f['name'])[0], 90)); n = len(mine); a = gemini(ask, clips, lite); cuts = checked(a, cands, titles)
+    if not cuts and any(float(x.get('score') or 0) >= 5 for x in a if isinstance(x, dict)):
+        cuts = checked(gemini(ask + '\nYour last titles were refused: they were plain English or spoke of winning without WINNER on the screen. Write real Hinglish.', clips, lite), cands, titles)
+    cuts = [o for o in cuts if not any(o['start'] < b and o['end'] > a1 for a1, b in mine)][:cfg['each'] - n + 1]
+    if cuts:                                         # a second look: is every written line really in the picture?
+        seen = [video.preview(src, o, f'{WORK}/cut{i}.mp4') for i, o in enumerate(cuts)]
+        items = [{'clip': i, **{k: o[k] for k in ('hook', 'title', 'summary', 'result_text', 'captions')}} for i, o in enumerate(cuts, 1)]; b = gemini(verify_prompt(items), seen, lite); fixed = []
+        for x in b if isinstance(b, list) else []:
+            i = x.get('clip') if isinstance(x, dict) else None
+            if not isinstance(i, int) or not 1 <= i <= len(cuts): continue
+            o = cuts[i - 1]; q = checked([{**x, 'score': o['score'], 'start': 0, 'end': o['end'] - o['start'], 'peak': o['peak'], 'tags': o['tags'], 'what': o['what']}], cuts, titles + [z['title'] for z in fixed])
+            fixed += q
+        if not fixed: raise RuntimeError('no text survived the second look')
+        cuts = fixed
     for o in cuts: log(o['score'], round(o['start']), round(o['end']), o['title'], '|', o['what'])
     for o in cuts:
         if n >= cfg['each']: break
