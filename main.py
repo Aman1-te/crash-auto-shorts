@@ -14,11 +14,11 @@ HEAD = {'Shorts': ['Banne ki date', 'Recording', 'Recording me kahan (sec)', 'Ti
         'Settings': ['Setting', 'Value', 'Matlab'],
         'Channel': ['Upload date', 'Title', 'Length (sec)', 'Views', 'Likes', 'Comments', 'Public / Private', 'Link']}
 DEFAULTS = [['Mode', 'Auto', 'Auto = apne aap schedule (rokna ho to Shorts tab me "na" likho). Check = pehle aap "ha" likhoge'],
-            ['Shorts per din', '3', '1 se 3 (3 = 1 baje, 6 baje, 9 baje)'],
+            ['Shorts per din', '4', '1 se 4 (4 = subah 10, dopahar 1, shaam 6, raat 9)'],
             ['Awaaz', 'ha', 'ha = aapki awaaz me commentary (Drive ke CRASH folder me "awaaz" naam ki file chahiye). na = band'],
             ['Ek recording se Shorts', '3', '1 se 5'],
             ['Purani recording hatao (din)', '1', 'Khaali = kabhi nahi. 1 = kaam hone ke 1 din baad recording Drive ke Trash me jayegi (30 din tak wapas aa sakti hai)']]
-HOURS = {1: [18], 2: [13, 18], 3: [13, 18, 21]}
+HOURS = {1: [18], 2: [13, 18], 3: [13, 18, 21], 4: [10, 13, 18, 21]}
 MAX_WAITING = 15                               # enough Shorts in stock: new recordings wait
 now = lambda: dt.datetime.now(IST)
 fmt = lambda t: t.strftime('%d %b %Y, %I:%M %p')
@@ -63,7 +63,7 @@ class Book:
 def settings(rows):
     d = {cell(r, 0).lower(): cell(r, 1) for r in DEFAULTS + rows[1:]}
     num = lambda k, lo, hi, x: min(hi, max(lo, int(d[k]))) if d.get(k, '').isdigit() else x
-    return {'auto': d['mode'].lower() == 'auto', 'voice': d.get('awaaz', '').lower() not in NO, 'day': num('shorts per din', 1, 3, 3), 'each': num('ek recording se shorts', 1, 5, 3), 'old': num('purani recording hatao (din)', 1, 365, None)}
+    return {'auto': d['mode'].lower() == 'auto', 'voice': d.get('awaaz', '').lower() not in NO, 'day': num('shorts per din', 1, 4, 4), 'each': num('ek recording se shorts', 1, 5, 3), 'old': num('purani recording hatao (din)', 1, 365, None)}
 def download(dr, f, path):
     from googleapiclient.http import MediaIoBaseDownload
     with open(path, 'wb') as o:
@@ -214,6 +214,15 @@ def meta(o):
 
 # ---------- the run ----------
 YES, NO = {'ha', 'haa', 'haan', 'han', 'yes', 'y', 'ok', 'हाँ', 'हां', 'हा'}, {'na', 'nahi', 'nhi', 'no', 'n', 'नहीं', 'ना'}
+def pack(yt, bk, rows, vids, cfg):
+    """Moves scheduled Shorts forward into empty slots, after a change of "Shorts per din" or a "na". Times he chose himself in Studio are not touched."""
+    mine = sorted((vids[i]['time'], n, i) for n, r in enumerate(rows, 1) for i in [cell(r, 4)[-11:]] if n > 1 and cell(r, 6) == 'Scheduled' and i in vids and vids[i]['planned'])
+    for old, n, i in mine:
+        if old.minute or old.hour not in {h for x in HOURS.values() for h in x} or old - now() < dt.timedelta(hours=1): continue
+        t = free_slot([v['time'] for k, v in vids.items() if k != i and (v['planned'] or v['privacy'] == 'public')], cfg['day'])
+        if not t or t >= old: continue
+        yt.videos().update(part='status', body={'id': i, 'status': {'privacyStatus': 'private', 'publishAt': utc(t), 'selfDeclaredMadeForKids': False}}).execute(num_retries=5)
+        vids[i]['time'] = t; bk.put('Shorts', n, 8, [[fmt(t)]]); log('MOVED', i, fmt(old), '->', fmt(t))
 def approve(yt, bk, rows, vids, cfg):
     """Schedules what he approved, and notes what has gone live."""
     n = 0
@@ -299,7 +308,7 @@ def main(only_check=False):
     root = ensure(dr, ROOT, FOLDER, 'root'); new, done = ensure(dr, NEW, FOLDER, root), ensure(dr, DONE, FOLDER, root); bk = Book(sh, ensure(dr, BOOK, SHEET, root))
     cfg = settings(bk.read('Settings')); rows, recs = bk.read('Shorts'), bk.read('Recordings'); vids = videos_of(yt, pl)
     if only_check:
-        approve(yt, bk, rows, vids, cfg)
+        approve(yt, bk, rows, vids, cfg); pack(yt, bk, rows, vids, cfg)
         try: channel_tab(bk, vids)
         except Exception as x: log('Channel tab not updated:', type(x).__name__, str(x)[:150])
     files = dr.files().list(q=f"'{new}' in parents and trashed=false", orderBy='createdTime', pageSize=100, fields='files(id,name,mimeType,size,createdTime)').execute(num_retries=5)['files']
