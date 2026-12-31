@@ -2,7 +2,7 @@
 and schedules them on YouTube. Runs on GitHub Actions. No paid service, no Claude needed."""
 import base64, datetime as dt, io, json, os, re, subprocess, sys, time
 import requests
-import video
+import video, voice
 
 CHANNEL = 'UCMjhk9MEglUyBI-j2eQv1xg'          # CRASH is Live. Uploads to any other channel are refused.
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -11,12 +11,14 @@ GEM = 'https://generativelanguage.googleapis.com/v1beta/'
 ROOT, NEW, DONE, BOOK = 'CRASH is Live Shorts', '1 Nayi Recording', '2 Ho Gayi', 'CRASH is Live Shorts'
 HEAD = {'Shorts': ['Banne ki date', 'Recording', 'Recording me kahan (sec)', 'Title', 'Video link', 'Theek hai? (ha / na)', 'Status', 'Publish time (IST)', 'Hook'],
         'Recordings': ['Date', 'Recording', 'Kitni Shorts bani', 'Note', 'File ID', 'Koshish'],
-        'Settings': ['Setting', 'Value', 'Matlab']}
-DEFAULTS = [['Mode', 'Check', 'Check = pehle aap dekhkar "ha" likhoge. Auto = apne aap publish'],
-            ['Shorts per din', '1', '1 se 3'],
+        'Settings': ['Setting', 'Value', 'Matlab'],
+        'Channel': ['Upload date', 'Title', 'Length (sec)', 'Views', 'Likes', 'Comments', 'Public / Private', 'Link']}
+DEFAULTS = [['Mode', 'Auto', 'Auto = apne aap schedule (rokna ho to Shorts tab me "na" likho). Check = pehle aap "ha" likhoge'],
+            ['Shorts per din', '3', '1 se 3 (3 = 1 baje, 6 baje, 9 baje)'],
+            ['Awaaz', 'ha', 'ha = aapki awaaz me commentary (Drive ke CRASH folder me "awaaz" naam ki file chahiye). na = band'],
             ['Ek recording se Shorts', '3', '1 se 5'],
-            ['Purani recording hatao (din)', '', 'Khaali = kabhi nahi. 7 likhoge to 7 din baad recording Drive ke Trash me jayegi']]
-HOURS = {1: [18], 2: [13, 18], 3: [10, 14, 18]}
+            ['Purani recording hatao (din)', '1', 'Khaali = kabhi nahi. 1 = kaam hone ke 1 din baad recording Drive ke Trash me jayegi (30 din tak wapas aa sakti hai)']]
+HOURS = {1: [18], 2: [13, 18], 3: [13, 18, 21]}
 MAX_WAITING = 15                               # enough Shorts in stock: new recordings wait
 now = lambda: dt.datetime.now(IST)
 fmt = lambda t: t.strftime('%d %b %Y, %I:%M %p')
@@ -61,7 +63,7 @@ class Book:
 def settings(rows):
     d = {cell(r, 0).lower(): cell(r, 1) for r in DEFAULTS + rows[1:]}
     num = lambda k, lo, hi, x: min(hi, max(lo, int(d[k]))) if d.get(k, '').isdigit() else x
-    return {'auto': d['mode'].lower() == 'auto', 'day': num('shorts per din', 1, 3, 1), 'each': num('ek recording se shorts', 1, 5, 3), 'old': num('purani recording hatao (din)', 1, 365, None)}
+    return {'auto': d['mode'].lower() == 'auto', 'voice': d.get('awaaz', '').lower() not in NO, 'day': num('shorts per din', 1, 3, 3), 'each': num('ek recording se shorts', 1, 5, 3), 'old': num('purani recording hatao (din)', 1, 365, None)}
 def download(dr, f, path):
     from googleapiclient.http import MediaIoBaseDownload
     with open(path, 'wb') as o:
@@ -78,9 +80,9 @@ def videos_of(yt, playlist):
         if not page: break
     out = {}
     for i in range(0, len(ids), 50):
-        for v in yt.videos().list(part='snippet,status', id=','.join(ids[i:i + 50])).execute(num_retries=5)['items']:
+        for v in yt.videos().list(part='snippet,status,statistics,contentDetails', id=','.join(ids[i:i + 50])).execute(num_retries=5)['items']:
             t = v['status'].get('publishAt') or v['snippet']['publishedAt']
-            out[v['id']] = {'title': v['snippet']['title'], 'privacy': v['status']['privacyStatus'], 'planned': bool(v['status'].get('publishAt')),
+            out[v['id']] = {'title': v['snippet']['title'], 'privacy': v['status']['privacyStatus'], 'planned': bool(v['status'].get('publishAt')), 'stats': v.get('statistics', {}), 'len': v.get('contentDetails', {}).get('duration', ''),
                             'time': dt.datetime.fromisoformat(t.replace('Z', '+00:00')).astimezone(IST)}
     return out
 def free_slot(taken, per_day, t=None):
@@ -98,6 +100,26 @@ def upload(yt, path, m, slot):
     req = yt.videos().insert(part='snippet,status', body=body, media_body=MediaFileUpload(path, chunksize=8 << 20, resumable=True)); r = None
     while r is None: _, r = req.next_chunk(num_retries=10)
     return r['id']
+
+def channel_tab(bk, vids):
+    """Once a day: every video of the channel with its numbers."""
+    top = 'Upload date (' + now().strftime('%d %b') + ' ko update)'
+    if cell((bk.read('Channel') or [[]])[0], 0) == top: return
+    def sec(t): m = re.fullmatch(r'P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', t); return sum(int(x or 0) * k for x, k in zip(m.groups(), (86400, 3600, 60, 1))) if m else 0
+    rows = [[v['time'].strftime('%Y-%m-%d'), v['title'], sec(v['len'])] + [int(v['stats'].get(k, 0)) for k in ('viewCount', 'likeCount', 'commentCount')] + ['Scheduled' if v['planned'] else v['privacy'].title(), 'https://youtu.be/' + i] for i, v in sorted(vids.items(), key=lambda x: x[1]['time'], reverse=True)]
+    bk.put('Channel', 1, 1, [[top] + HEAD['Channel'][1:]] + rows); log('Channel tab:', len(rows), 'videos')
+LISTS = [('BGMI Kills and Gameplay Shorts', r'kill|maar|dher|fight|rush|tdm|clutch|jeet|knock|m24|shot'), ('BGMI Settings and Sensitivity', r'sensi|setting|gyro|recoil|joystick|fps'), ('BGMI Tips and Tricks', r'kaise kare|trick|tips|landing|jiggle')]
+def to_lists(yt, ids, vids):
+    """A Short that has gone live joins the playlists that fit its title; a missing playlist is made."""
+    have, page = {}, None
+    while True:
+        r = yt.playlists().list(part='snippet', mine=True, maxResults=50, pageToken=page).execute(num_retries=5); have.update({p['snippet']['title']: p['id'] for p in r['items']}); page = r.get('nextPageToken')
+        if not page: break
+    for i in ids:
+        for name, words in LISTS:
+            if not re.search(words, vids[i]['title'].lower()): continue
+            if name not in have: have[name] = yt.playlists().insert(part='snippet,status', body={'snippet': {'title': name, 'description': 'CRASH is Live ke BGMI Shorts.'}, 'status': {'privacyStatus': 'public'}}).execute(num_retries=5)['id']
+            yt.playlistItems().insert(part='snippet', body={'snippet': {'playlistId': have[name], 'resourceId': {'kind': 'youtube#video', 'videoId': i}}}).execute(num_retries=5); log('playlist:', name, i)
 
 # ---------- Gemini ----------
 _models = None
@@ -134,7 +156,7 @@ def prompt_for(n, titles, name):
     return f"""These {n} clips are from one BGMI (Battlegrounds Mobile India) gameplay recording of the Hindi YouTube channel "CRASH is Live". Pick the moments that make a good YouTube Short.
 The player named the recording: "{name}". Use what it says (mode, weapon, challenge) in titles if the picture agrees.
 Answer with a JSON list, one object per clip, in clip order:
-{{"clip": 1, "score": 0-10, "start": seconds, "end": seconds, "peak": seconds, "what": str, "result_text": str, "hook": str, "title": str, "summary": str, "tags": [str], "captions": [{{"start": seconds, "end": seconds, "text": str}}]}}
+{{"clip": 1, "score": 0-10, "start": seconds, "end": seconds, "peak": seconds, "what": str, "result_text": str, "hook": str, "title": str, "summary": str, "tags": [str], "kills": [seconds], "captions": [{{"start": seconds, "end": seconds, "text": str}}]}}
 - score: 8+ = clear kill, knock, clutch, funny or surprising moment that a stranger would watch to the end. 5-7 = decent fight. Below 5 = looting, running, menus, lobby, or nothing to see. Be strict.
 - start, end: cut so that the action begins within 2 seconds and the clip stops 1 to 2 seconds after the result. 12 to 40 seconds long. "peak" is the most exciting instant. All times count from the start of that clip.
 - what: only what is really visible, one sentence in English: weapon, place, who is knocked, how the score on top changes.
@@ -142,6 +164,8 @@ Answer with a JSON list, one object per clip, in clip order:
 - hook: text for the first 3 seconds, max 32 characters, simple Hinglish in Roman script, makes people wait for the result. No emoji.
 - title: 30 to 70 characters, a natural HINGLISH sentence in Roman script (Hindi words such as kaise, ne, ko, kiya, gaya, se, me), never plain English, contains "BGMI", names the weapon or the situation, true to the clip. Style: "BGMI M24 Se Do Bande Ek Saath Kaise Maare", "Ghar Ke Peeche Chhupa Tha Enemy, BGMI TDM". No emoji, no hashtags. Not one of these: {json.dumps(titles[:60], ensure_ascii=False)}
 - summary: 2 sentences in Hinglish. tags: 6 to 10.
+- kills: every second at which the PLAYER's own kill or knock is confirmed on the screen (kill banner, or the score of the player's side goes up right after the player's shot). Only sure ones, else an empty list.
+- Prefer the stretch with the most kills by the player.
 - captions: what the player really says, in Roman Hinglish, max 34 characters each. If nobody speaks clearly, give 2 to 4 short comments on what is seen at that second. Never two at the same time.
 HONESTY: never invent a number of kills, a rank, a player name or a win that the picture does not show. Never write hack, mod, free UC, 100% or guaranteed. No swear words; leave such words out of captions.
 If a clip is not BGMI, still judge it by the same rules and name the real game only if you are sure."""
@@ -150,7 +174,7 @@ WON = re.compile(r'\b(victory|jeet\w*|win|won|winner|squad wipe|wipe|clutch|ace|
 def verify_prompt(items):
     return f"""These {len(items)} clips are finished YouTube Shorts from a BGMI recording, and below is the text written for them. Watch each clip and compare every line with the picture.
 {json.dumps(items, ensure_ascii=False)}
-Answer with the same JSON list, same fields, same order. Rewrite each hook, title, summary and caption that says something the clip does not show at that second (kills, knocks, winning, enemy numbers, weapon), and remove a caption when nothing true and interesting can be said. Leave correct lines unchanged. Keep simple Hinglish in Roman script, no emoji, the same length limits (hook 32, title 70, caption 34 characters), and "BGMI" in the title. result_text only if those words really stand on the screen."""
+Answer with the same JSON list, same fields, same order. Rewrite each hook, title, summary and caption that says something the clip does not show at that second (kills, knocks, winning, enemy numbers, weapon), and remove a caption when nothing true and interesting can be said. Correct "kills": the seconds at which the player's own kill or knock is confirmed on the screen, only sure ones. Leave correct lines unchanged. Keep simple Hinglish in Roman script, no emoji, the same length limits (hook 32, title 70, caption 34 characters), and "BGMI" in the title. result_text only if those words really stand on the screen."""
 BAD = re.compile(r'\b(hack|hacker|mod apk|free uc|100%|guarantee\w*|aimbot|cheat\w*)', re.I)
 def clean(x, n): return ' '.join(re.sub(r'[<>#\U00010000-\U0010ffff\u2600-\u27bf]', '', str(x or '')).split())[:n].strip()
 def checked(a, cands, titles):
@@ -174,7 +198,10 @@ def checked(a, cands, titles):
             except (KeyError, TypeError, ValueError): continue
             w = clean(k.get('text'), 40); a1 = max(a1, last); b1 = min(max(b1, a1 + 1), a1 + 4, e - s)
             if w and not BAD.search(w) and (won or not WON.search(w)) and b1 - a1 >= .6: caps.append({'start': round(a1, 2), 'end': round(b1, 2), 'text': w}); last = b1 + .05
-        out.append({'score': score, 'start': c['start'] + s, 'end': c['start'] + e, 'peak': p - s, 'hook': h, 'title': t, 'summary': clean(x.get('summary'), 400) if won or not WON.search(str(x.get('summary'))) else '', 'result_text': clean(x.get('result_text'), 60), 'what': clean(x.get('what'), 200),
+        ks = []
+        for k in sorted(float(z) - s for z in x.get('kills') or [] if isinstance(z, (int, float))):
+            if .3 < k < e - s - .3 and (not ks or k - ks[-1] > .8): ks.append(round(k, 2))
+        out.append({'score': score, 'kills': ks[:9], 'start': c['start'] + s, 'end': c['start'] + e, 'peak': p - s, 'hook': h, 'title': t, 'summary': clean(x.get('summary'), 400) if won or not WON.search(str(x.get('summary'))) else '', 'result_text': clean(x.get('result_text'), 60), 'what': clean(x.get('what'), 200),
                     'tags': [clean(q, 40) for q in x.get('tags') or [] if clean(q, 40) and not BAD.search(str(q))][:10], 'captions': caps})
     return sorted(out, key=lambda o: -o['score'])
 def meta(o):
@@ -185,11 +212,14 @@ def meta(o):
 YES, NO = {'ha', 'haa', 'haan', 'han', 'yes', 'y', 'ok', 'हाँ', 'हां', 'हा'}, {'na', 'nahi', 'nhi', 'no', 'n', 'नहीं', 'ना'}
 def approve(yt, bk, rows, vids, cfg):
     """Schedules what he approved, and notes what has gone live."""
-    n = 0
+    n, live = 0, []
     for i, r in enumerate(rows, 1):
         if i == 1: continue
         id = (re.search(r'(?:shorts/|v=)([\w-]{11})', cell(r, 4)) or [0, ''])[1]; v = vids.get(id); st, a = cell(r, 6), cell(r, 5).lower()
-        if st == 'Scheduled' and v and v['privacy'] == 'public': bk.put('Shorts', i, 7, [['Posted']]); r[6] = 'Posted'; n += 1
+        if st == 'Scheduled' and v and v['privacy'] == 'public': bk.put('Shorts', i, 7, [['Posted']]); r[6] = 'Posted'; live.append(id); n += 1
+        elif st == 'Scheduled' and v and a in NO:                     # he stops one that was scheduled by itself
+            yt.videos().update(part='status', body={'id': id, 'status': {'privacyStatus': 'private', 'selfDeclaredMadeForKids': False}}).execute(num_retries=5)
+            v.update(planned=False); bk.put('Shorts', i, 7, [['Nahi dalni (private)', '']]); r[6] = 'x'; n += 1
         elif st == 'Check karo' and v is None: bk.put('Shorts', i, 7, [['Channel par nahi mili']] if vids else [[st]]); r[6] = 'x' if vids else st
         elif st == 'Check karo' and a in NO: bk.put('Shorts', i, 7, [['Nahi dalni (private)']]); r[6] = 'x'; n += 1
         elif st == 'Check karo' and (a in YES or cfg['auto']):
@@ -197,8 +227,28 @@ def approve(yt, bk, rows, vids, cfg):
             t = free_slot([x['time'] for x in vids.values() if x['planned'] or x['privacy'] == 'public'], cfg['day'])
             yt.videos().update(part='status', body={'id': id, 'status': {'privacyStatus': 'private', 'publishAt': utc(t), 'selfDeclaredMadeForKids': False}}).execute(num_retries=5)
             v.update(planned=True, time=t); bk.put('Shorts', i, 7, [['Scheduled', fmt(t)]]); r[6] = 'Scheduled'; log('SCHEDULED', id, fmt(t)); n += 1
+    if live:
+        try: to_lists(yt, live, vids)
+        except Exception as x: log('playlists not updated:', type(x).__name__, str(x)[:200])      # never stops a Short
     return n
-def make(yt, bk, f, src, rows, vids, cfg):
+def commentary(o, src, ref, seed, used):
+    """His voice for one Short, or None: no sample, he already speaks in the recording, or the voice tool failed."""
+    if not ref: return None
+    try:
+        T = o['end'] - o['start']; own = f'{WORK}/own.wav'
+        if video.probe(src)['audio']:
+            video.run('-ss', o['start'], '-t', T, '-i', src, '-vn', '-ac', 1, '-ar', 16000, own)
+            if sum(b - a for a, b, _ in voice.listen(own)) > .15 * T: log('voice left out: he speaks himself'); return None
+        return voice.make(ref, o['kills'], T, seed, WORK, log, used)
+    except Exception as x: log('voice left out:', type(x).__name__, str(x)[:200]); return None
+def sample(dr, root):
+    """The voice sample from Drive, as a clean 25 second file."""
+    fs = [f for f in dr.files().list(q=f"'{root}' in parents and trashed=false", pageSize=100, fields='files(id,name,mimeType,size)').execute(num_retries=5)['files'] if re.search('awaaz|awaz|voice', f['name'].lower()) and f['mimeType'].split('/')[0] in ('audio', 'video')]
+    if not fs: log('voice: no "awaaz" file in the CRASH folder, Shorts are made without it'); return None
+    try: download(dr, fs[0], f'{WORK}/sample.bin'); video.run('-i', f'{WORK}/sample.bin', '-vn', '-ac', 1, '-ar', voice.RATE, '-af', 'highpass=f=80,silenceremove=1:0:-40dB,loudnorm=I=-18', '-t', 25, f'{WORK}/sample.wav'); return f'{WORK}/sample.wav'
+    except Exception as x: log('voice sample not usable:', type(x).__name__); return None
+SAID = []                                          # lines of the last Shorts of this run
+def make(yt, bk, f, src, rows, vids, cfg, ref=None):
     """All Shorts of one recording. Returns how many it has now, and a note."""
     dur = video.probe(src)['dur']
     if dur < 20: return 0, 'Recording 20 second se chhoti hai'
@@ -214,7 +264,7 @@ def make(yt, bk, f, src, rows, vids, cfg):
     cuts = [o for o in cuts if not any(o['start'] < b and o['end'] > a1 for a1, b in mine)][:cfg['each'] - n + 1]
     if cuts:                                         # a second look: is every written line really in the picture?
         seen = [video.preview(src, o, f'{WORK}/cut{i}.mp4') for i, o in enumerate(cuts)]
-        items = [{'clip': i, **{k: o[k] for k in ('hook', 'title', 'summary', 'result_text', 'captions')}} for i, o in enumerate(cuts, 1)]; b = gemini(verify_prompt(items), seen, lite); fixed = []
+        items = [{'clip': i, **{k: o[k] for k in ('hook', 'title', 'summary', 'result_text', 'kills', 'captions')}} for i, o in enumerate(cuts, 1)]; b = gemini(verify_prompt(items), seen, lite); fixed = []
         for x in b if isinstance(b, list) else []:
             i = x.get('clip') if isinstance(x, dict) else None
             if not isinstance(i, int) or not 1 <= i <= len(cuts): continue
@@ -226,7 +276,7 @@ def make(yt, bk, f, src, rows, vids, cfg):
     for o in cuts:
         if n >= cfg['each']: break
         if any(o['start'] < b and o['end'] > a for a, b in mine): continue
-        out = f'{WORK}/short.mp4'; video.render(src, o, out); m = meta(o)
+        out = f'{WORK}/short.mp4'; said = commentary(o, src, ref, f"{f['id']}-{o['start']:.0f}", SAID); SAID[:] = (SAID + (said[2] if said else []))[-24:]; video.render(src, o, out, said and said[:2]); m = meta(o)
         slot = free_slot([v['time'] for v in vids.values() if v['planned'] or v['privacy'] == 'public'], cfg['day']) if cfg['auto'] else None
         id = upload(yt, out, m, slot); mine.append((o['start'], o['end'])); n += 1
         vids[id] = {'title': m['title'], 'privacy': 'private', 'planned': bool(slot), 'time': slot or now()}
@@ -241,7 +291,10 @@ def main(only_check=False):
     yt, dr, sh, pl = services()
     root = ensure(dr, ROOT, FOLDER, 'root'); new, done = ensure(dr, NEW, FOLDER, root), ensure(dr, DONE, FOLDER, root); bk = Book(sh, ensure(dr, BOOK, SHEET, root))
     cfg = settings(bk.read('Settings')); rows, recs = bk.read('Shorts'), bk.read('Recordings'); vids = videos_of(yt, pl)
-    if only_check: approve(yt, bk, rows, vids, cfg)
+    if only_check:
+        approve(yt, bk, rows, vids, cfg)
+        try: channel_tab(bk, vids)
+        except Exception as x: log('Channel tab not updated:', type(x).__name__, str(x)[:150])
     files = dr.files().list(q=f"'{new}' in parents and trashed=false", orderBy='createdTime', pageSize=100, fields='files(id,name,mimeType,size,createdTime)').execute(num_retries=5)['files']
     tries = {cell(r, 4): (i, int(cell(r, 5) or 0)) for i, r in enumerate(recs, 1) if i > 1}
     todo = [f for f in files if (f['mimeType'].startswith('video/') or re.search(r'\.(mp4|mkv|mov|webm|avi)$', f['name'], re.I)) and int(f.get('size', 0)) and tries.get(f['id'], (0, 0))[1] < 3]
@@ -252,7 +305,7 @@ def main(only_check=False):
             for f in dr.files().list(q=f"'{done}' in parents and trashed=false and modifiedTime < '{t}' and mimeType contains 'video/'", fields='files(id,name)').execute(num_retries=5)['files']:
                 dr.files().update(fileId=f['id'], body={'trashed': True}).execute(num_retries=5); log('to Trash:', f['name'])
         due(todo and waiting < MAX_WAITING); return
-    os.makedirs(WORK, exist_ok=True); began = time.time()
+    os.makedirs(WORK, exist_ok=True); began = time.time(); ref = sample(dr, root) if cfg['voice'] and todo else None
     for f in todo:
         if waiting >= MAX_WAITING or time.time() - began > 75 * 60: break
         row, k = tries.get(f['id'], (0, 0)); src = f'{WORK}/recording'; log('Recording:', f['name'], round(int(f['size']) / 1e6), 'MB')
@@ -262,7 +315,7 @@ def main(only_check=False):
             if row: bk.put('Recordings', row, 1, [line])
             else: bk.add('Recordings', line); row = next(i for i, r in enumerate(bk.read('Recordings'), 1) if cell(r, 4) == f['id'])
         try:
-            download(dr, f, src); n, text = make(yt, bk, f, src, rows, vids, cfg)
+            download(dr, f, src); n, text = make(yt, bk, f, src, rows, vids, cfg, ref)
         except Busy as e: log('Stopped for now, the next run tries again:', e); note(0, 'Service busy, apne aap dobara try hogi', k); return
         except Exception as e:
             log('failed:', type(e).__name__, str(e)[:800]); note(0, f'Nahi ban payi ({type(e).__name__}), koshish {k + 1} / 3', k + 1); continue
