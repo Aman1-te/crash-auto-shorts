@@ -15,7 +15,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 200
     env:
       YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
       YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -32,6 +32,11 @@ jobs:
         run: |
           for i in 1 2 3; do pip install -q requests numpy pillow google-api-python-client google-auth && break || sleep 15; done
           python main.py check
+      - uses: actions/cache@v4
+        if: steps.gate.outputs.due == 'true'
+        with:
+          path: ~/.cache/huggingface
+          key: voice-models-1
       - name: Install tools
         if: steps.gate.outputs.due == 'true'
         run: |
@@ -40,6 +45,7 @@ jobs:
           mkdir -p assets
           for i in 1 2 3; do curl -sSfL -o assets/Baloo2.ttf 'https://raw.githubusercontent.com/google/fonts/main/ofl/baloo2/Baloo2%5Bwght%5D.ttf' && break || sleep 10; done
           [ -s assets/Baloo2.ttf ]
+          pip install -q faster-whisper || true
       - name: Make the Shorts
         if: steps.gate.outputs.due == 'true'
         run: python main.py
