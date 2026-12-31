@@ -67,8 +67,21 @@ def frame(path):
         g = Image.open(LOGO).convert('RGBA').resize((104, 104)); m = Image.new('L', (104, 104)); ImageDraw.Draw(m).ellipse([0, 0, 103, 103], fill=255); im.paste(g, (W // 2 - 238, 92), m)
     d.text((W // 2 - 116, 146), 'CRASH IS LIVE', font=font(56), fill='white', anchor='lm', stroke_width=5, stroke_fill='black')
     im.save(path)
-def render(src, o, out):
-    """o: start, end, peak (seconds inside the cut), hook, captions."""
+def subtitles(words, path, y):
+    """The spoken words, four at a time under the game, with the word being said in yellow."""
+    st = lambda t: f'{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}'; groups = []
+    for w in words:
+        if groups and len(groups[-1]) < 4 and w[0] - groups[-1][-1][1] < .7: groups[-1].append(w)
+        else: groups.append([w])
+    o = [f'[Script Info]\nScriptType: v4.00+\nPlayResX: {W}\nPlayResY: {H}\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,Bold,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV\nStyle: C,Baloo 2,104,&H00FFFFFF,&H00101010,1,1,6,1,8,70,70,{y}\n\n[Events]\nFormat: Layer,Start,End,Style,Text']
+    for n, g in enumerate(groups):
+        stop = groups[n + 1][0][0] if n + 1 < len(groups) else 1e9
+        for j, w in enumerate(g):
+            e = g[j + 1][0] if j + 1 < len(g) else min(w[1] + .35, stop)
+            if e > w[0]: o.append(f"Dialogue: 0,{st(w[0])},{st(e)},C," + ' '.join('{\\c&H1AE1FF&}' + x[2] + '{\\c&HFFFFFF&}' if q == j else x[2] for q, x in enumerate(g)))
+    open(path, 'w', encoding='utf-8').write('\n'.join(o) + '\n')
+def render(src, o, out, voice=None):
+    """o: start, end, peak (seconds inside the cut), hook, captions. voice: (sound file, words), which then are the captions."""
     i = probe(src); T = o['end'] - o['start']; tmp = os.path.dirname(out); top = (H - GAME) // 2; frame(f'{tmp}/frame.png')
     if i['w'] > i['h']:                             # a wide recording: square cut from the middle, a quick zoom at the peak
         z = f"(1+0.16*between(t\\,{o['peak']:.2f}\\,{o['peak'] + 1.6:.2f})*min(1\\,(t-{o['peak']:.2f})*6))"
@@ -77,14 +90,18 @@ def render(src, o, out):
     else: game = f'[a]scale={W}:{H}:force_original_aspect_ratio=decrease[g]'; game_y = '(H-h)/2'
     hh = text(o['hook'].upper(), f'{tmp}/hook.png', 104, '#FFE11A'); ins = ['-ss', f"{o['start']:.2f}", '-t', f'{T:.2f}', '-i', src, '-i', f'{tmp}/frame.png', '-i', f'{tmp}/hook.png']
     fc = f"[0:v:0]setpts=PTS-STARTPTS,fps=30,split[a][b];[b]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,gblur=sigma=14,eq=brightness=-0.16:saturation=1.25,scale={W}:{H}[bg];{game};[bg][g]overlay=(W-w)/2:{game_y}[v0];[v0][1:v]overlay=0:0[v1];[v1][2:v]overlay=0:{top - hh // 2 - 90}:enable='lt(t,3.1)'[v2]"; v = 'v2'
-    for n, c in enumerate(o['captions']):
+    for n, c in enumerate([] if voice else o['captions']):
         p = f'{tmp}/cap{n}.png'; text(c['text'], p, 76, 'white', rows=2); ins += ['-i', p]
         fc += f";[{v}][{n + 3}:v]overlay=0:{top + GAME + 30}:enable='between(t,{c['start']},{c['end']})'[c{n}]"; v = f'c{n}'
+    if voice: subtitles(voice[1], f'{tmp}/voice.ass', top + GAME + 30); fc += f";[{v}]ass={tmp}/voice.ass:fontsdir={os.path.dirname(FONT)}[vs]"; v = 'vs'
     fc += f";[{v}]format=yuv420p[vo]"
     # a soft own-made thump at the peak; no music, so no copyright claim from it
     thump = f"aevalsrc='0.55*sin(2*PI*(52+70*exp(-t*16))*t)*exp(-t*7)':d=0.8:s=48000,adelay={int(o['peak'] * 1000)}:all=1,aformat=channel_layouts=stereo[th]"
     game_a = f'[0:a:0]asetpts=PTS-STARTPTS,aresample=48000:async=1,aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[ga]' if i['audio'] else f'anullsrc=r=48000:cl=stereo:d={T:.2f}[ga]'
-    fc += f';{thump};{game_a};[ga][th]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,afade=t=out:st={T - .3:.2f}:d=0.3[ao]'
+    if voice:                                       # the game gets quieter while he speaks
+        ins += ['-i', voice[0]]; k = sum(x == '-i' for x in ins) - 1
+        game_a += f';[ga]volume=0.6[gq];[{k}:a]aresample=48000,aformat=channel_layouts=stereo,asplit[k1][k2];[gq][k1]sidechaincompress=threshold=0.02:ratio=9:attack=15:release=350[gd];[gd][k2]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[gv]'
+    fc += f';{thump};{game_a};[{"gv" if voice else "ga"}][th]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,afade=t=out:st={T - .3:.2f}:d=0.3[ao]'
     run(*ins, '-filter_complex', fc, '-map', '[vo]', '-map', '[ao]', '-t', f'{T:.2f}', '-r', 30, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 20, '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out)
     p = probe(out)
     if abs(p['dur'] - T) > 1 or (p['w'], p['h']) != (W, H): raise RuntimeError(f'the Short came out wrong: {p}')
