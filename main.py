@@ -115,11 +115,15 @@ def to_lists(yt, ids, vids):
     while True:
         r = yt.playlists().list(part='snippet', mine=True, maxResults=50, pageToken=page).execute(num_retries=5); have.update({p['snippet']['title']: p['id'] for p in r['items']}); page = r.get('nextPageToken')
         if not page: break
-    for i in ids:
-        for name, words in LISTS:
-            if not re.search(words, vids[i]['title'].lower()): continue
+    for name, words in LISTS:
+        want = [i for i in ids if re.search(words, vids[i]['title'].lower())]; inside, page = set(), None
+        while want and name in have:
+            r = yt.playlistItems().list(part='contentDetails', playlistId=have[name], maxResults=50, pageToken=page).execute(num_retries=5); inside |= {x['contentDetails']['videoId'] for x in r['items']}; page = r.get('nextPageToken')
+            if not page: break
+        for i in want:
+            if i in inside: continue
             if name not in have: have[name] = yt.playlists().insert(part='snippet,status', body={'snippet': {'title': name, 'description': 'CRASH is Live ke BGMI Shorts.'}, 'status': {'privacyStatus': 'public'}}).execute(num_retries=5)['id']
-            yt.playlistItems().insert(part='snippet', body={'snippet': {'playlistId': have[name], 'resourceId': {'kind': 'youtube#video', 'videoId': i}}}).execute(num_retries=5); log('playlist:', name, i)
+            yt.playlistItems().insert(part='snippet', body={'snippet': {'playlistId': have[name], 'resourceId': {'kind': 'youtube#video', 'videoId': i}}}).execute(); log('playlist:', name, i)
 
 # ---------- Gemini ----------
 _models = None
@@ -212,24 +216,24 @@ def meta(o):
 YES, NO = {'ha', 'haa', 'haan', 'han', 'yes', 'y', 'ok', 'हाँ', 'हां', 'हा'}, {'na', 'nahi', 'nhi', 'no', 'n', 'नहीं', 'ना'}
 def approve(yt, bk, rows, vids, cfg):
     """Schedules what he approved, and notes what has gone live."""
-    n, live = 0, []
+    n = 0
     for i, r in enumerate(rows, 1):
         if i == 1: continue
         id = (re.search(r'(?:shorts/|v=)([\w-]{11})', cell(r, 4)) or [0, ''])[1]; v = vids.get(id); st, a = cell(r, 6), cell(r, 5).lower()
-        if st == 'Scheduled' and v and v['privacy'] == 'public': bk.put('Shorts', i, 7, [['Posted']]); r[6] = 'Posted'; live.append(id); n += 1
+        if st == 'Scheduled' and v and v['privacy'] == 'public': bk.put('Shorts', i, 7, [['Posted']]); r[6] = 'Posted'; n += 1
         elif st == 'Scheduled' and v and a in NO:                     # he stops one that was scheduled by itself
             yt.videos().update(part='status', body={'id': id, 'status': {'privacyStatus': 'private', 'selfDeclaredMadeForKids': False}}).execute(num_retries=5)
             v.update(planned=False); bk.put('Shorts', i, 7, [['Nahi dalni (private)', '']]); r[6] = 'x'; n += 1
         elif st == 'Check karo' and v is None: bk.put('Shorts', i, 7, [['Channel par nahi mili']] if vids else [[st]]); r[6] = 'x' if vids else st
         elif st == 'Check karo' and (v['planned'] or v['privacy'] == 'public'):      # he did it himself in Studio: his time stays
             r[6] = 'Scheduled' if v['planned'] else 'Posted'; bk.put('Shorts', i, 7, [[r[6], fmt(v['time'])]]); n += 1
-            if r[6] == 'Posted': live.append(id)
         elif st == 'Check karo' and a in NO: bk.put('Shorts', i, 7, [['Nahi dalni (private)']]); r[6] = 'x'; n += 1
         elif st == 'Check karo' and (a in YES or cfg['auto']):
             if v['privacy'] == 'public': bk.put('Shorts', i, 7, [['Posted']]); r[6] = 'Posted'; continue
             t = free_slot([x['time'] for x in vids.values() if x['planned'] or x['privacy'] == 'public'], cfg['day'])
             yt.videos().update(part='status', body={'id': id, 'status': {'privacyStatus': 'private', 'publishAt': utc(t), 'selfDeclaredMadeForKids': False}}).execute(num_retries=5)
             v.update(planned=True, time=t); bk.put('Shorts', i, 7, [['Scheduled', fmt(t)]]); r[6] = 'Scheduled'; log('SCHEDULED', id, fmt(t)); n += 1
+    live = [i for i in (cell(r, 4)[-11:] for r in rows[1:] if cell(r, 6) == 'Posted') if i in vids and vids[i]['time'] > now() - dt.timedelta(days=3)]      # looked at again for three days, so a hiccup mends itself
     if live:
         try: to_lists(yt, live, vids)
         except Exception as x: log('playlists not updated:', type(x).__name__, str(x)[:200])      # never stops a Short
