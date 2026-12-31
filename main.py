@@ -221,6 +221,9 @@ def approve(yt, bk, rows, vids, cfg):
             yt.videos().update(part='status', body={'id': id, 'status': {'privacyStatus': 'private', 'selfDeclaredMadeForKids': False}}).execute(num_retries=5)
             v.update(planned=False); bk.put('Shorts', i, 7, [['Nahi dalni (private)', '']]); r[6] = 'x'; n += 1
         elif st == 'Check karo' and v is None: bk.put('Shorts', i, 7, [['Channel par nahi mili']] if vids else [[st]]); r[6] = 'x' if vids else st
+        elif st == 'Check karo' and (v['planned'] or v['privacy'] == 'public'):      # he did it himself in Studio: his time stays
+            r[6] = 'Scheduled' if v['planned'] else 'Posted'; bk.put('Shorts', i, 7, [[r[6], fmt(v['time'])]]); n += 1
+            if r[6] == 'Posted': live.append(id)
         elif st == 'Check karo' and a in NO: bk.put('Shorts', i, 7, [['Nahi dalni (private)']]); r[6] = 'x'; n += 1
         elif st == 'Check karo' and (a in YES or cfg['auto']):
             if v['privacy'] == 'public': bk.put('Shorts', i, 7, [['Posted']]); r[6] = 'Posted'; continue
