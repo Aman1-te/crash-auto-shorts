@@ -5,6 +5,7 @@ import numpy as np
 RATE = 24000; ENV = os.path.expanduser('~/tts'); PY = ENV + '/bin/python'; HERE = os.path.dirname(os.path.abspath(__file__))
 MOOD = {'intro': (.6, .4), 'build': (.7, .38), 'kill': (.85, .33), 'end': (.7, .38)}      # (feeling, pace): loudest at the kill
 LINES = {
+ 'calm': ['अरे भाई साहब, ये तो देखो!', 'रुको भाई, पूरा देखना, मज़ा आ जाएगा!', 'ओ भाई, क्या मस्त लग रहा है यार!', 'भाई, ये वाला सीन मिस मत करना!', 'अरे यार, ये देखकर तो मज़ा आ गया!'],
  'intro': ['अरे भाई साहब, ये वाला फ़ाइट तो देखो!', 'चलो भाई, देखते हैं अब क्या होता है!', 'अरे यार, इस मैच में तो गज़ब हो गया!', 'रुको रुको, असली मज़ा तो अब आएगा!', 'भाई, ये वाला सीन मिस मत करना!', 'अच्छा सुनो, अब देखना क्या हुआ!'],
  'build': ['और तभी, सामने से एनिमी आ गया!', 'अरे रुको रुको, कोई आ रहा है!', 'अरे, ये देखो, एक और आ गया!', 'ओ भाई, सामने कोई है!', 'अब देखो, अब आएगा मज़ा!', 'आजा बेटा, आजा, आजा!', 'लो भाई, ये भी लड़ने आ गया!', 'मैंने कहा, बेटा, अब तू गया!'],
  'kill': ['और मैंने, वहीं टपका दिया!', 'अरे, इसको भी टपका दिया!', 'गया! ये भी गया!', 'खत्म! टाटा, बाय बाय!', 'ये लो, एक और!', 'अरे वाह भाई, क्या मारा!', 'बोला था ना, मत आ सामने!', 'अरे, उसको समझ ही नहीं आया!', 'अरे भाई, एक सेकंड में खत्म!', 'लो, इसका भी टिकट कट गया!', 'हो गया, इसका भी काम हो गया!', 'देखा? ऐसे मारते हैं भाई!'],
@@ -22,7 +23,7 @@ def script(at, dur, seed, used=()):
     def take(what, first=False):
         bag = [x for x in LINES[what] if not first or not re.search('भी|एक और', x)]      # "one more" makes no sense at the first kill
         left = [x for x in bag if x not in used and x not in said] or [x for x in bag if x not in said] or bag; x = rnd.choice(left); said.append(x); return x
-    if not at: return [('intro', None, take('intro')), ('end', dur * .6, take('end'))], said      # no sure kill: nothing is said about one
+    if not at: return [('intro', None, take('calm')), ('end', dur * .6, take('end'))], said      # no sure kill (or a crate opening): nothing is said about a fight
     for k, t in enumerate(at):
         gap = t - (at[k - 1] if k else 0); after = (at[k + 1] if k + 1 < len(at) else dur) - t
         if k == 0 and gap > 3: out.append(('intro', None, take('intro')))
