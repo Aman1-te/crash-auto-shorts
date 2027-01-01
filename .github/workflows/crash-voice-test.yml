@@ -37,9 +37,12 @@ jobs:
           from googleapiclient.http import MediaFileUpload
           os.makedirs(main.WORK, exist_ok=True); yt, dr, sh, pl = main.services(); root = main.ensure(dr, main.ROOT, main.FOLDER, 'root')
           ref = main.sample(dr, root); assert ref, 'no sample'
-          r = voice.make(ref, [8, 14, 20], 27, 'test1', main.WORK, main.log); assert r, 'no clear line'
-          for w in r[2]: main.log(w)
-          out = main.WORK + '/t.mp3'; video.run('-i', r[0], '-b:a', '160k', out)
-          dr.files().create(body={'name': 'Commentary test.mp3', 'parents': [root]}, media_body=MediaFileUpload(out, mimetype='audio/mpeg'), fields='id').execute(num_retries=3); main.log('sent to Drive')
+          import shutil
+          for st in ('A', 'B'):
+              voice.MOOD = voice.STYLE[st]; shutil.rmtree(main.WORK + '/voice', ignore_errors=True)
+              r = voice.make(ref, [8, 14, 20], 27, 'test1', main.WORK, main.log); assert r, 'no clear line'
+              for w in r[2]: main.log(st, w)
+              out = main.WORK + '/t.mp3'; video.run('-i', r[0], '-b:a', '160k', out)
+              dr.files().create(body={'name': 'Commentary ' + st + '.mp3', 'parents': [root]}, media_body=MediaFileUpload(out, mimetype='audio/mpeg'), fields='id').execute(num_retries=3); main.log('sent to Drive', st)
           EOF
           python /tmp/t.py
