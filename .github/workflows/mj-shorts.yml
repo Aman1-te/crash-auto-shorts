@@ -1,0 +1,77 @@
+name: MJ Shorts
+
+# Fan page Michael Jackson. Separate from CRASH Shorts: own folder (mj), own YouTube permission (MJ_YT_REFRESH_TOKEN).
+on:
+  schedule:
+    - cron: "11,41 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "Drive id of new code (normally empty)"
+        required: false
+      sha:
+        description: "sha256 of that code"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mj-shorts
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      MJ_YT_REFRESH_TOKEN: ${{ secrets.MJ_YT_REFRESH_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: New code
+        if: github.event.inputs.code != ''
+        env:
+          ID: ${{ github.event.inputs.code }}
+          SHA: ${{ github.event.inputs.sha }}
+        run: |
+          curl -sSfL -o /tmp/c.tgz "https://drive.usercontent.google.com/download?id=$ID&export=download&confirm=t"
+          echo "$SHA  /tmp/c.tgz" | sha256sum -c
+          cp mj/state.json /tmp/state.json 2>/dev/null || true
+          tar -xzf /tmp/c.tgz
+          if [ -s /tmp/state.json ]; then cp /tmp/state.json mj/state.json; fi
+          git config user.name mj-bot; git config user.email bot@users.noreply.github.com
+          git add mj; git commit -qm "MJ Shorts: code" || true
+          git pull -q --rebase; git push -q
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Is there anything to make?
+        id: gate
+        run: |
+          for i in 1 2 3; do pip install -q requests numpy google-api-python-client google-auth && break || sleep 15; done
+          python mj/mj.py check
+      - uses: actions/cache@v4
+        if: steps.gate.outputs.due == 'true'
+        with:
+          path: ~/.cache/huggingface
+          key: mj-listener-1
+      - name: Tools
+        if: steps.gate.outputs.due == 'true'
+        run: |
+          for i in 1 2 3; do command -v ffmpeg >/dev/null && break; timeout 200 sudo apt-get install -y -qq --no-install-recommends ffmpeg && break || (timeout 120 sudo apt-get update -qq; sleep 5); done
+          ffmpeg -version | head -1
+          for i in 1 2 3; do pip install -q playwright faster-whisper 'av<16' && break || sleep 15; done
+      - name: Make the Shorts
+        if: steps.gate.outputs.due == 'true'
+        run: python mj/mj.py
+      - name: Hand over the test film
+        if: steps.gate.outputs.due == 'true' && env.MJ_YT_REFRESH_TOKEN == ''
+        env:
+          T: ${{ github.token }}
+        run: |
+          [ -s mj/work/story.json ] || exit 0
+          mkdir /tmp/o && cp mj/work/short.mp4 mj/work/story.json /tmp/o/ && cd /tmp/o && git init -qb mj-preview && git config user.name mj-bot && git config user.email bot@users.noreply.github.com
+          git add . && git commit -qm "MJ test film" && git push -qf "https://x-access-token:$T@github.com/$GITHUB_REPOSITORY" mj-preview
