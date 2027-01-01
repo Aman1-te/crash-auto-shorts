@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 import numpy as np, requests
 CHANNEL = 'UCQoen8zLgt61Cfm0R4b8nMA'
 HERE = os.path.dirname(os.path.abspath(__file__)); WORK = os.path.join(HERE, 'work'); STATE = os.path.join(HERE, 'state.json')
-SLOTS = [(1, 0), (16, 0)]                      # UTC: 6:30 AM and 9:30 PM in India = evening and late morning in America
-AHEAD = 4                                      # Shorts kept ready in advance (2 days)
+SLOTS = [(1, 0), (12, 30), (16, 0)]            # UTC: 6:30 AM, 6 PM and 9:30 PM in India = evening, early and late morning in America
+AHEAD = 6                                      # Shorts kept ready in advance (2 days)
 GEM = 'https://generativelanguage.googleapis.com/v1beta/'; OFF, SPEED = .2, 1.08
 LIST = 'Michael Jackson Stories'
 def log(*a): print(*a, flush=True)
@@ -291,7 +291,7 @@ def main():
         if not old: p = film(e, v, toks, 3, (37.2, 40.1))
         if live: i = old[0] if old else put(yt, e, p, None); st['done'].append({'topic': 'FIRST', 'title': e['title'], 'id': i, 'time': now().isoformat()[:16]}); save(st); log('published: https://youtu.be/' + i)
         else: return
-    while made < (2 if live else 1) and (not live or len(taken) < AHEAD):
+    while made < (3 if live else 1) and (not live or len(taken) < AHEAD):
         told = [d['title'] for d in st['done']]; e = None
         for t in pick(st)[:4]:
             try: e = story(t, told)
