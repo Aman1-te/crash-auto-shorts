@@ -30,16 +30,18 @@ def names():
         _names = [x['name'].split('/')[-1] for x in r.json().get('models', [])]
     return _names
 def why(r): return f'{r.status_code} ' + ', '.join(sorted(set(re.findall(r'"quotaId": *"([^"]+)"', r.text))))
+_good = None                                  # the model that answered last is asked first
 def ask(prompt, heat=.7):
+    global _good
     ver = lambda n: float(re.search(r'gemini-([\d.]+)', n)[1])
-    ms = sorted([n for n in names() if re.fullmatch(r'gemini-[\d.]+-flash', n)], key=ver, reverse=True)[:5]
+    ms = sorted([n for n in names() if re.fullmatch(r'gemini-[3-9][\d.]*-flash', n)], key=ver, reverse=True)[:5]
     for turn in range(3):
-        for m in ms:
-            try: r = requests.post(f'{GEM}models/{m}:generateContent', headers=H(), timeout=120, json={'contents': [{'role': 'user', 'parts': [{'text': prompt}]}], 'generationConfig': {'temperature': heat, 'responseMimeType': 'application/json'}})
+        for m in sorted(ms, key=lambda m: m != _good):
+            try: r = requests.post(f'{GEM}models/{m}:generateContent', headers=H(), timeout=100, json={'contents': [{'role': 'user', 'parts': [{'text': prompt}]}], 'generationConfig': {'temperature': heat, 'responseMimeType': 'application/json'}})
             except requests.RequestException as x: log('Gemini', m, type(x).__name__); continue
             if not r.ok: log('Gemini', m, why(r)); continue
             t = ''.join(p.get('text', '') for p in ((r.json().get('candidates') or [{}])[0]).get('content', {}).get('parts', []) if not p.get('thought'))
-            try: return json.loads(re.sub(r'^```(?:json)?|```$', '', t.strip()).strip())
+            try: a = json.loads(re.sub(r'^```(?:json)?|```$', '', t.strip()).strip()); _good = m; return a
             except ValueError: log('Gemini', m, 'bad JSON')
         time.sleep(45)
     raise Busy('Gemini is busy')
@@ -73,7 +75,7 @@ def story(topic, told):
     src, url = page(topic)
     if len(src) < 1500: log('page too short:', topic); return None
     form = '\n'.join(f'- {k}: {v}' for k, v in SCENES.items()); notes = ''
-    for turn in range(4):
+    for turn in range(5):
         e = ask(f"""You write YouTube Shorts for a Michael Jackson fan page. Viewers are from all over the world, so use simple, natural spoken English.
 Below is a FACT SHEET about "{topic}". Find the ONE most surprising, little known or moving true story in it and tell only that, like a friend who loves it.
 
@@ -95,7 +97,7 @@ FACT SHEET
 {src}""")
         bad = problems(e) if isinstance(e, dict) else ['answer with one JSON object']
         if not bad:
-            v = ask(f"""You are a strict fact checker. Compare the SCRIPT with the FACT SHEET. List every claim in the script (spoken text, h1, h2, value, dates, title, description) that the sheet does not clearly support, changes, exaggerates or presents as more certain than the sheet does. Also list anything that is about his death, health, looks, romance, court cases or accusations, and any song lyric. Ordinary linking words, opinions like "amazing" and the last question are fine. Answer in JSON only: {{"wrong": ["..."]}}
+            v = ask(f"""You are a strict fact checker. Compare the SCRIPT with the FACT SHEET. List every claim in the script (spoken text, h1, h2, value, dates, title, description) that the sheet does not clearly support, changes, exaggerates or presents as more certain than the sheet does. Also list anything that is about his death, health, looks, romance, court cases or accusations, and any song lyric. Ordinary linking words, opinions like "amazing", fair short headlines that sum up a supported fact, and the last question are fine. Do not object to style or to a harmless simplification. Answer in JSON only: {{"wrong": ["..."]}}
 
 SCRIPT
 {json.dumps({k: e.get(k) for k in ('title', 'description', 'scenes')})}
@@ -104,7 +106,7 @@ FACT SHEET
 {src}""", 0)
             bad = [str(x) for x in v.get('wrong', ['no answer'])] if isinstance(v, dict) else ['no answer']
         if not bad: e['source'] = url; log('story:', e['title']); return e
-        log(f'try {turn + 1}:', ' | '.join(bad)[:600]); notes = 'Your last try was refused for these reasons, avoid them:\n- ' + '\n- '.join(bad)[:2500] + '\nLast try: ' + json.dumps(e)[:4000]
+        log(f'try {turn + 1}:', ' | '.join(bad)[:600]); notes = 'Your last try is below. An editor refused only these points:\n- ' + '\n- '.join(bad)[:2500] + '\nKeep the same story and everything that was fine. Repair just these points with plain wording taken straight from the FACT SHEET (also in h1, h2 and the title), or drop the claim. Change the story only if an editor note says so.\nLast try: ' + json.dumps(e)[:4000]
     return None
 # ---------- the voice ----------
 DIRECT = """Read the transcript aloud like a real person telling a friend a story he loves, in a short YouTube video. Natural American English, warm, smooth and relaxed, with a little smile. Never robotic, never like a news reader or an advert, no shouting.
