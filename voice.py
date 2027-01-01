@@ -3,16 +3,17 @@ main.py plans and places the lines; `voice.py speak` makes the sound with Chatte
 import difflib, json, os, random, re, subprocess, sys
 import numpy as np
 RATE = 24000; ENV = os.path.expanduser('~/tts'); PY = ENV + '/bin/python'; HERE = os.path.dirname(os.path.abspath(__file__))
-STYLE = {       # (feeling, pace, freedom) for every kind of line: too much feeling makes the copy of a voice sound like a machine
- 'A': {'intro': (.42, .5, .7), 'build': (.45, .5, .7), 'kill': (.5, .5, .7), 'end': (.42, .5, .7)},
- 'B': {'intro': (.5, .45, .75), 'build': (.55, .45, .75), 'kill': (.65, .42, .75), 'end': (.5, .45, .75)}}
-MOOD = STYLE[os.environ.get('VOICE_STYLE') or 'B']; TAKES = 3
+STYLE = {       # (feeling, pace, freedom) for every kind of line, then the speed and the pitch of the finished line
+ 'B': {'intro': (.5, .45, .75), 'build': (.55, .45, .75), 'kill': (.65, .42, .75), 'end': (.5, .45, .75), 'speed': 1, 'pitch': 1},
+ 'C': {'intro': (.75, .5, .8), 'build': (.8, .5, .8), 'kill': (.9, .5, .8), 'end': (.75, .5, .8), 'speed': 1.12, 'pitch': 1.015},
+ 'D': {'intro': (.9, .5, .85), 'build': (1., .5, .85), 'kill': (1.15, .5, .85), 'end': (.9, .5, .85), 'speed': 1.2, 'pitch': 1.03}}
+MOOD = STYLE[os.environ.get('VOICE_STYLE') or 'C']; TAKES = 4
 LINES = {
- 'calm': ['अरे भाई साहब, ये तो देखो!', 'रुको भाई, पूरा देखना, मज़ा आ जाएगा!', 'ओ भाई, क्या मस्त लग रहा है यार!', 'भाई, ये वाला सीन मिस मत करना!', 'अरे यार, ये देखकर तो मज़ा आ गया!'],
- 'intro': ['अरे भाई साहब, ये वाला फ़ाइट तो देखो!', 'चलो भाई, देखते हैं अब क्या होता है!', 'अरे यार, इस मैच में तो गज़ब हो गया!', 'रुको रुको, असली मज़ा तो अब आएगा!', 'भाई, ये वाला सीन मिस मत करना!', 'अच्छा सुनो, अब देखना क्या हुआ!'],
- 'build': ['और तभी, सामने से एनिमी आ गया!', 'अरे रुको रुको, कोई आ रहा है!', 'अरे, ये देखो, एक और आ गया!', 'ओ भाई, सामने कोई है!', 'अब देखो, अब आएगा मज़ा!', 'आजा बेटा, आजा, आजा!', 'लो भाई, ये भी लड़ने आ गया!', 'मैंने कहा, बेटा, अब तू गया!'],
- 'kill': ['और मैंने, वहीं टपका दिया!', 'अरे, इसको भी टपका दिया!', 'गया! ये भी गया!', 'खत्म! टाटा, बाय बाय!', 'ये लो, एक और!', 'अरे वाह भाई, क्या मारा!', 'बोला था ना, मत आ सामने!', 'अरे, उसको समझ ही नहीं आया!', 'अरे भाई, एक सेकंड में खत्म!', 'लो, इसका भी टिकट कट गया!', 'हो गया, इसका भी काम हो गया!', 'देखा? ऐसे मारते हैं भाई!'],
- 'end': ['कैसा लगा भाई? कमेंट में बताना!', 'मज़ा आया तो लाइक कर देना भाई!', 'ऐसे और क्लिप चाहिए? सब्सक्राइब कर लो भाई!', 'आप होते तो क्या करते? कमेंट में बताओ!', 'दोस्त को भेजो ये वाला क्लिप भाई!']}
+ 'calm': ['अरे भाई साहब, ये तो देखो!', 'रुको भाई, पूरा देखना, मज़ा आ जाएगा!', 'ओ भाई, क्या मस्त लग रहा है यार!', 'भाई, ये वाला सीन मिस मत करना!', 'अरे यार, ये देखकर तो मज़ा आ गया!', 'ओ भाई भाई भाई, ये तो देखो!', 'अरे देखो देखो, क्या चीज़ है ये!'],
+ 'intro': ['अरे भाई साहब, ये वाला फ़ाइट तो देखो!', 'चलो भाई, देखते हैं अब क्या होता है!', 'अरे यार, इस मैच में तो गज़ब हो गया!', 'रुको रुको, असली मज़ा तो अब आएगा!', 'भाई, ये वाला सीन मिस मत करना!', 'अच्छा सुनो, अब देखना क्या हुआ!', 'भाई भाई भाई, रुको, ये देखो!', 'ओ भाई साहब, अब तो बवाल होने वाला है!', 'अरे देखो देखो देखो, क्या होने वाला है!'],
+ 'build': ['और तभी, सामने से एनिमी आ गया!', 'अरे रुको रुको, कोई आ रहा है!', 'अरे, ये देखो, एक और आ गया!', 'ओ भाई, सामने कोई है!', 'अब देखो, अब आएगा मज़ा!', 'आजा बेटा, आजा, आजा!', 'लो भाई, ये भी लड़ने आ गया!', 'मैंने कहा, बेटा, अब तू गया!', 'आ गया, आ गया, सामने आ गया!', 'अरे भाई भाई, इधर से भी आ गया!', 'चल बेटा, अब तेरी बारी है!'],
+ 'kill': ['और मैंने, वहीं टपका दिया!', 'अरे, इसको भी टपका दिया!', 'गया! ये भी गया!', 'खत्म! टाटा, बाय बाय!', 'ये लो, एक और!', 'अरे वाह भाई, क्या मारा!', 'बोला था ना, मत आ सामने!', 'अरे, उसको समझ ही नहीं आया!', 'अरे भाई, एक सेकंड में खत्म!', 'लो, इसका भी टिकट कट गया!', 'हो गया, इसका भी काम हो गया!', 'देखा? ऐसे मारते हैं भाई!', 'ये गया! सीधा लॉबी में!', 'ओ तेरी, क्या मारा है भाई!', 'बस, खेल खत्म इसका!', 'धड़ाम! ये भी गया!', 'अरे भाई भाई भाई, क्या शॉट था!'],
+ 'end': ['कैसा लगा भाई? कमेंट में बताना!', 'मज़ा आया तो लाइक कर देना भाई!', 'ऐसे और क्लिप चाहिए? सब्सक्राइब कर लो भाई!', 'आप होते तो क्या करते? कमेंट में बताओ!', 'दोस्त को भेजो ये वाला क्लिप भाई!', 'मज़ा आया ना भाई? ठोक दो लाइक!', 'ऐसा ही बवाल रोज़ चाहिए? सब्सक्राइब कर लो!']}
 def speak(job):
     import torch, soundfile as sf
     load = torch.load; torch.load = lambda *a, **k: load(*a, **{**k, 'map_location': 'cpu'})
@@ -51,11 +52,21 @@ def place(items, at, dur):
         if what == 'intro': a, end = cur, (at[0] - .2 if at else dur * .6)
         elif what == 'build': a, end = max(cur + .15, t - .5 - d), t + .1
         else: a, end = max(cur + .1, t + .25), later - .35
-        tempo = min(1.1, max(1, d / max(.1, end - a)))
+        tempo = min(1.15, max(1, d / max(.1, end - a)))
         if d / tempo > end - a + .05: continue
         out.append((path, round(a, 2), round(tempo, 3), text, round(d / tempo, 2))); cur = a + d / tempo
     return out
 def seconds(path): return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path], capture_output=True, text=True, check=True).stdout)
+def liveliest_first(path):
+    """The voice copier listens mostly to the first ten seconds, so the part with the most energy goes there."""
+    import wave
+    with wave.open(path) as w: sr, x = w.getframerate(), np.frombuffer(w.readframes(w.getnframes()), np.int16)
+    if len(x) < 13 * sr: return 0.
+    h = sr // 10; e = np.sqrt((x[:len(x) // h * h].reshape(-1, h).astype(np.float64) ** 2).mean(1)); quiet = np.percentile(e, 45)
+    cuts = [0.] + [i / 10 for i in range(5, len(e) - 100) if e[i] < quiet * .5 and e[i] == e[max(0, i - 4):i + 5].min()]      # only start at a pause
+    z = lambda c: np.percentile(e[int(c * 10):int(c * 10) + 100], 75) + .5 * e[int(c * 10):int(c * 10) + 100].std(); c = max(cuts, key=z); k = int(c * sr)
+    with wave.open(path, 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(np.concatenate([x[k:], x[:k]]).tobytes())
+    return c
 _model = None
 def listen(path):
     """[(from, to, word)] of the speech in a file."""
@@ -68,8 +79,17 @@ def listen(path):
 def clear(path, text):
     """How close the words heard are to the words written, 0 to 1."""
     d = seconds(path)
-    if not .5 < d < len(text) / 13 * 2.2 + 1: return 0
+    if not .35 < d < len(text) / 13 * 2.2 + 1: return 0
     f = lambda s: re.sub(r'[^\u0900-\u0963]', '', s); return difflib.SequenceMatcher(None, f(''.join(w[2] for w in listen(path))), f(text)).ratio()
+def life(path):
+    """How lively a take is: how much the pitch moves (in half tones) and how fast it is spoken. 0 to 1."""
+    pcm = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], capture_output=True, check=True).stdout, np.int16).astype(np.float32) / 32768; f = []
+    for a in range(0, len(pcm) - 1024, 320):
+        x = pcm[a:a + 1024]
+        if np.sqrt((x ** 2).mean()) < .02: continue
+        x = x - x.mean(); c = np.fft.irfft(np.abs(np.fft.rfft(x, 2048)) ** 2); c = c / (c[0] + 1e-9); k = int(c[40:220].argmax()) + 40
+        if c[k] > .45: f.append(12 * np.log2(16000 / k))
+    return float(min(1, np.std(np.clip(f, np.median(f) - 12, np.median(f) + 12)) / 5)) if len(f) > 8 else 0.
 def ready():
     if os.path.exists(PY): return
     subprocess.run([sys.executable, '-m', 'venv', ENV], check=True); pip = [PY, '-m', 'pip', 'install', '-q']
@@ -89,9 +109,9 @@ def say(ref, lines, work, log):
             for t in range(TAKES):
                 raw, q = f'{d}/{i}-{turn}{t}.wav', f'{d}/{i}-{turn}{t}c.wav'
                 # silence off both ends, soft edges, light levelling and a touch of room, so the lines sit in the game sound
-                subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-af', 'silenceremove=1:0:-46dB,afade=t=in:d=0.02,areverse,silenceremove=1:0:-46dB,afade=t=in:d=0.05,areverse,highpass=f=70,acompressor=threshold=-20dB:ratio=1.8:attack=15:release=180,aecho=0.95:0.5:19|31:0.06|0.04,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000', '-ac', '1', q], check=True)
-                c = clear(q, lines[i][2])
-                if c > .55 and min(c, .85) + near.get(raw, 0) > best[0]: best = (min(c, .85) + near.get(raw, 0), q)
+                subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', raw, '-af', f'silenceremove=1:0:-46dB,afade=t=in:d=0.02,areverse,silenceremove=1:0:-46dB,afade=t=in:d=0.05,areverse,highpass=f=70,rubberband=tempo={MOOD['speed']}:pitch={MOOD['pitch']}:formant=preserved,acompressor=threshold=-20dB:ratio=2:attack=10:release=140,aecho=0.95:0.5:19|31:0.06|0.04,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000', '-ac', '1', q], check=True)
+                c = clear(q, lines[i][2]); mark = min(c, .8) + near.get(raw, 0) + .35 * life(q)
+                if c > .55 and mark > best[0]: best = (mark, q)
             if best[1]: ok[i] = best[1]; log(f'line {i}: best of {TAKES}, {best[0]:.2f}')
     return ok
 def mix(put, dur, work):

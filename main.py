@@ -279,7 +279,7 @@ def sample(dr, root):
     """The voice sample from Drive, as a clean 25 second file."""
     fs = [f for f in dr.files().list(q=f"'{root}' in parents and trashed=false", pageSize=100, fields='files(id,name,mimeType,size)').execute(num_retries=5)['files'] if re.search('awaaz|awaz|voice', f['name'].lower()) and f['mimeType'].split('/')[0] in ('audio', 'video')]
     if not fs: log('voice: no "awaaz" file in the CRASH folder, Shorts are made without it'); return None
-    try: download(dr, fs[0], f'{WORK}/sample.bin'); video.run('-i', f'{WORK}/sample.bin', '-vn', '-ac', 1, '-ar', voice.RATE, '-af', 'highpass=f=70,silenceremove=start_periods=1:start_threshold=-42dB:stop_periods=-1:stop_duration=0.28:stop_threshold=-40dB,loudnorm=I=-18:LRA=11', '-t', 25, f'{WORK}/sample.wav'); return f'{WORK}/sample.wav'
+    try: download(dr, fs[0], f'{WORK}/sample.bin'); video.run('-i', f'{WORK}/sample.bin', '-vn', '-ac', 1, '-ar', voice.RATE, '-af', 'highpass=f=70,silenceremove=start_periods=1:start_threshold=-42dB:stop_periods=-1:stop_duration=0.28:stop_threshold=-40dB,loudnorm=I=-18:LRA=11', '-t', 25, f'{WORK}/sample.wav'); log('sample starts at', voice.liveliest_first(f'{WORK}/sample.wav')); return f'{WORK}/sample.wav'
     except Exception as x: log('voice sample not usable:', type(x).__name__); return None
 SAID = []                                          # lines of the last Shorts of this run
 MIX = ['BGMI Ke {n} Kills Ek Saath, Aakhri Wala Dekho', 'Ek Hi Recording Me {n} Kills, BGMI Kills Mix', '{n} Enemy Aaye Aur {n} Hi Gaye, BGMI Kills', 'BGMI Me {n} Kills Ek Ke Baad Ek', 'Ginte Jao, Pure {n} Kills Hai, BGMI']
