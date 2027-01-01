@@ -29,6 +29,7 @@ jobs:
       YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
       MJ_YT_REFRESH_TOKEN: ${{ secrets.MJ_YT_REFRESH_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      MJ_GEMINI_API_KEY: ${{ secrets.MJ_GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: New code
