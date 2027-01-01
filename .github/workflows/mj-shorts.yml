@@ -3,7 +3,10 @@ name: MJ Shorts
 # Fan page Michael Jackson. Separate from CRASH Shorts: own folder (mj), own YouTube permission (MJ_YT_REFRESH_TOKEN).
 on:
   schedule:
-    - cron: "11,41 */2 * * *"
+    - cron: "4,19,34,49 * * * *"   # GitHub skips most of these; a run without work ends in under a minute
+  workflow_run:                     # also right after every CRASH run, as a second clock
+    workflows: ["CRASH Shorts"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       code:
