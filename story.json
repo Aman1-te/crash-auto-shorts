@@ -1,0 +1,126 @@
+{
+ "title": "Why Michael Jackson Needed 91 Mixes for Billie Jean",
+ "description": "Billie Jean became one of the biggest hits in history after an exhausting studio process. Here is how 91 mixes led right back to the start.",
+ "tags": [
+  "Michael Jackson",
+  "Billie Jean",
+  "Thriller",
+  "Quincy Jones",
+  "Bruce Swedien",
+  "Recording Studio",
+  "Pop Music",
+  "King of Pop",
+  "Music History"
+ ],
+ "scenes": [
+  {
+   "say": "Billie Jean took 91 studio mixes just to pick number 2.",
+   "scene": "vinyl",
+   "h1": "91 Studio Mixes",
+   "h2": "Just to pick number 2",
+   "value": "",
+   "unit": "",
+   "month": "",
+   "day": "",
+   "year": "",
+   "label": ""
+  },
+  {
+   "say": "Sound engineer Bruce Swedien usually mixed a song only once.",
+   "scene": "studio",
+   "h1": "Bruce Swedien",
+   "h2": "Usually mixed just once",
+   "value": "",
+   "unit": "",
+   "month": "",
+   "day": "",
+   "year": "",
+   "label": ""
+  },
+  {
+   "say": "He even had Michael sing vocal overdubs through a 6-foot cardboard tube.",
+   "scene": "mic",
+   "h1": "Cardboard Tube",
+   "h2": "Singing vocal overdubs",
+   "value": "",
+   "unit": "",
+   "month": "",
+   "day": "",
+   "year": "",
+   "label": ""
+  },
+  {
+   "say": "Michael performed his lead vocal in 1 take after daily vocal training.",
+   "scene": "hat",
+   "h1": "Just 1 Take",
+   "h2": "After daily training",
+   "value": "",
+   "unit": "",
+   "month": "",
+   "day": "",
+   "year": "",
+   "label": ""
+  },
+  {
+   "say": "Yet Swedien kept reworking the track until he had completed 91 mixes.",
+   "scene": "number",
+   "h1": "91 Mixes",
+   "h2": "Reworking the track",
+   "value": "91",
+   "unit": "mixes",
+   "month": "",
+   "day": "",
+   "year": "",
+   "label": ""
+  },
+  {
+   "say": "Surprisingly, the mixes grew progressively worse the more he worked on them.",
+   "scene": "question",
+   "h1": "Getting Worse",
+   "h2": "The mixes declined",
+   "value": "",
+   "unit": "",
+   "month": "",
+   "day": "",
+   "year": "",
+   "label": ""
+  },
+  {
+   "say": "Producer Quincy Jones finally asked him to listen back to mix number 2.",
+   "scene": "clapper",
+   "h1": "Quincy Jones Steps In",
+   "h2": "Listen to mix number 2",
+   "value": "",
+   "unit": "",
+   "month": "",
+   "day": "",
+   "year": "",
+   "label": "The Studio"
+  },
+  {
+   "say": "That 2nd mix was much better, and it became the final version.",
+   "scene": "chart",
+   "h1": "Mix Number 2",
+   "h2": "The final hit version",
+   "value": "",
+   "unit": "",
+   "month": "",
+   "day": "",
+   "year": "",
+   "label": ""
+  },
+  {
+   "say": "Would you have stopped at mix 2 or kept going to 91?",
+   "scene": "world",
+   "h1": "What Would You Do?",
+   "h2": "Mix 2 or mix 91?",
+   "value": "",
+   "unit": "",
+   "month": "",
+   "day": "",
+   "year": "",
+   "label": ""
+  }
+ ],
+ "source": "https://en.wikipedia.org/wiki/Billie_Jean"
+}
