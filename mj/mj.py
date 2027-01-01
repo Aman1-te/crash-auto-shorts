@@ -20,7 +20,9 @@ SCENES = {'walk': 'legs moonwalking on a glowing floor (dance)', 'question': 'a 
     'studio': 'sound waves and a mixing desk (recording)', 'piano': 'piano keys with notes (writing music)', 'tour': 'a plane flying round the globe (a tour)', 'heart': 'a beating heart (love, charity)', 'book': 'an open book (writing, a story)'}
 # ---------- Gemini ----------
 class Busy(Exception): pass
-H = lambda: {'x-goog-api-key': os.environ['GEMINI_API_KEY']}
+OWN = os.environ.get('MJ_GEMINI_API_KEY', '').strip()      # its own free key; without it the key of CRASH is shared, and then CRASH goes first
+H = lambda: {'x-goog-api-key': OWN or os.environ['GEMINI_API_KEY']}
+_out = set()                                  # models whose free limit of the day is used up
 _names = None
 def names():
     global _names
@@ -35,11 +37,17 @@ def ask(prompt, heat=.7):
     global _good
     ver = lambda n: float(re.search(r'gemini-([\d.]+)', n)[1])
     ms = sorted([n for n in names() if re.fullmatch(r'gemini-[3-9][\d.]*-flash', n)], key=ver, reverse=True)[:5]
+    if not OWN: ms = ms[1:][::-1]              # the newest model stays free for CRASH
     for turn in range(3):
+        ms = [m for m in ms if m not in _out]
+        if not ms: raise Busy('the free limit of today is used up')
         for m in sorted(ms, key=lambda m: m != _good):
             try: r = requests.post(f'{GEM}models/{m}:generateContent', headers=H(), timeout=100, json={'contents': [{'role': 'user', 'parts': [{'text': prompt}]}], 'generationConfig': {'temperature': heat, 'responseMimeType': 'application/json'}})
             except requests.RequestException as x: log('Gemini', m, type(x).__name__); continue
-            if not r.ok: log('Gemini', m, why(r)); continue
+            if not r.ok:
+                log('Gemini', m, why(r))
+                if 'PerDay' in r.text or r.status_code == 404: _out.add(m)
+                continue
             t = ''.join(p.get('text', '') for p in ((r.json().get('candidates') or [{}])[0]).get('content', {}).get('parts', []) if not p.get('thought'))
             try: a = json.loads(re.sub(r'^```(?:json)?|```$', '', t.strip()).strip()); _good = m; return a
             except ValueError: log('Gemini', m, 'bad JSON')
