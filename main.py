@@ -2,7 +2,7 @@
 and schedules them on YouTube. Runs on GitHub Actions. No paid service, no Claude needed."""
 import base64, datetime as dt, io, json, os, re, subprocess, sys, time
 import requests
-import video, voice
+import special, video, voice
 
 CHANNEL = 'UCMjhk9MEglUyBI-j2eQv1xg'          # CRASH is Live. Uploads to any other channel are refused.
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -17,7 +17,10 @@ DEFAULTS = [['Mode', 'Auto', 'Auto = apne aap schedule (rokna ho to Shorts tab m
             ['Shorts per din', '4', '1 se 4 (4 = subah 10, dopahar 1, shaam 6, raat 9)'],
             ['Awaaz', 'ha', 'ha = aapki awaaz me commentary (Drive ke CRASH folder me "awaaz" naam ki file chahiye). na = band'],
             ['Ek recording se Shorts', '3', '1 se 5'],
-            ['Purani recording hatao (din)', '1', 'Khaali = kabhi nahi. 1 = kaam hone ke 1 din baad recording Drive ke Trash me jayegi (30 din tak wapas aa sakti hai)']]
+            ['Purani recording hatao (din)', '1', 'Khaali = kabhi nahi. 1 = kaam hone ke 1 din baad recording Drive ke Trash me jayegi (30 din tak wapas aa sakti hai)'],
+            ['Tyohaar wish', 'ha', 'ha = har tyohaar par subah 7:30 ek wish Short. na = band'],
+            ['Tips Shorts', 'ha', 'ha = Budh aur Shanivaar 3:30 PM par ek "3 tips" Short aapki recording par. na = band'],
+            ['Kills mix', 'ha', 'ha = recording me 4 ya zyada pakke kills ho to ek Short me sab kills ek saath. na = band']]
 HOURS = {1: [18], 2: [13, 18], 3: [13, 18, 21], 4: [10, 13, 18, 21]}
 MAX_WAITING = 15                               # enough Shorts in stock: new recordings wait
 now = lambda: dt.datetime.now(IST)
@@ -60,10 +63,15 @@ class Book:
     def read(s, tab): return s.v.get(spreadsheetId=s.id, range=f'{tab}!A1:Z5000').execute(num_retries=5).get('values', [])
     def put(s, tab, row, col, rows): s.v.update(spreadsheetId=s.id, range=f'{tab}!{chr(64 + col)}{row}', valueInputOption='RAW', body={'values': rows}).execute(num_retries=5)
     def add(s, tab, row): s.v.append(spreadsheetId=s.id, range=f'{tab}!A1', valueInputOption='RAW', insertDataOption='INSERT_ROWS', body={'values': [row]}).execute(num_retries=5)
+def show_settings(bk, rows):
+    """Settings that came later are added below his own ones; his values stay."""
+    have = {cell(r, 0).lower() for r in rows}
+    for d in DEFAULTS:
+        if d[0].lower() not in have: bk.add('Settings', d); log('new setting in the sheet:', d[0])
 def settings(rows):
     d = {cell(r, 0).lower(): cell(r, 1) for r in DEFAULTS + rows[1:]}
     num = lambda k, lo, hi, x: min(hi, max(lo, int(d[k]))) if d.get(k, '').isdigit() else x
-    return {'auto': d['mode'].lower() == 'auto', 'voice': d.get('awaaz', '').lower() not in NO, 'day': num('shorts per din', 1, 4, 4), 'each': num('ek recording se shorts', 1, 5, 3), 'old': num('purani recording hatao (din)', 1, 365, None)}
+    return {'auto': d['mode'].lower() == 'auto', 'voice': d.get('awaaz', '').lower() not in NO, 'wish': d['tyohaar wish'].lower() not in NO, 'tips': d['tips shorts'].lower() not in NO, 'mix': d['kills mix'].lower() not in NO, 'day': num('shorts per din', 1, 4, 4), 'each': num('ek recording se shorts', 1, 5, 3), 'old': num('purani recording hatao (din)', 1, 365, None)}
 def download(dr, f, path):
     from googleapiclient.http import MediaIoBaseDownload
     with open(path, 'wb') as o:
@@ -208,9 +216,19 @@ def checked(a, cands, titles):
         out.append({'score': score, 'kills': ks[:9], 'start': c['start'] + s, 'end': c['start'] + e, 'peak': p - s, 'hook': h, 'title': t, 'summary': clean(x.get('summary'), 400) if won or not WON.search(str(x.get('summary'))) else '', 'result_text': clean(x.get('result_text'), 60), 'what': clean(x.get('what'), 200),
                     'tags': [clean(q, 40) for q in x.get('tags') or [] if clean(q, 40) and not BAD.search(str(q))][:10], 'captions': caps})
     return sorted(out, key=lambda o: -o['score'])
+POOL = ['bgmi', 'bgmi shorts', 'crash is live', 'bgmi hindi', 'bgmi gameplay', 'battlegrounds mobile india', 'bgmi india', 'bgmi highlights', 'bgmi clips', 'bgmi new video', 'bgmi gameplay hindi', 'bgmi shorts video', 'mobile gaming india', 'gaming shorts', 'bgmi short video', 'gaming shorts hindi', 'bgmi gamer', 'indian gamer']
+ONLY = [(r'kill|knock|maar|dher', ['bgmi kills', 'bgmi kill montage', 'bgmi best kills']), (r'tdm', ['bgmi tdm', 'tdm gameplay', 'bgmi tdm kills']), (r'm24', ['m24 bgmi', 'm24 headshot']), (r'awm', ['awm bgmi', 'awm kills']), (r'sniper|sniping|m24|awm|kar98', ['bgmi sniper', 'bgmi sniping']), (r'm416', ['m416 bgmi', 'm416 spray']), (r'akm', ['akm bgmi', 'akm spray']), (r'headshot', ['bgmi headshot', 'bgmi headshot tips']), (r'1v1|1 v 1', ['bgmi 1v1']), (r'1v4|clutch', ['bgmi clutch', 'bgmi 1v4 clutch']),
+        (r'squad', ['bgmi squad', 'bgmi solo vs squad']), (r'erangel', ['erangel bgmi']), (r'livik', ['livik bgmi']), (r'sensi|setting|gyro', ['bgmi sensitivity', 'bgmi best sensitivity', 'bgmi settings']), (r'tip|trick', ['bgmi tips', 'bgmi tips and tricks', 'bgmi tricks hindi']), (r'grenade', ['bgmi grenade tips']), (r'live', ['bgmi live', 'bgmi live stream'])]
+def fill(own, text, pool=POOL, limit=480):
+    """The writer's tags first, then common searches that fit the text, up to YouTube's limit of 500 characters."""
+    out, size = [], 0
+    for t in pool[:4] + own + [x for p, xs in ONLY if re.search(p, text.lower()) for x in xs] + pool[4:]:
+        t = clean(re.sub(r'[",]', ' ', str(t)), 50).lower(); n = len(t) + (2 if ' ' in t else 0) + 1
+        if len(t) > 1 and t not in out and size + n <= limit and not BAD.search(t): out.append(t); size += n
+    return out
 def meta(o):
     d = f"{o['summary']}\n\nCRASH is Live par roz BGMI ke naye clips, tips aur live gameplay Hindi me. Channel ko SUBSCRIBE kar lo.\n\nAap is jagah kya karte? Comment me batao.\n\n#bgmi #shorts #bgmishorts"
-    return {'title': f"{o['title']} #bgmi #shorts"[:98], 'description': d, 'tags': list(dict.fromkeys(['bgmi', 'bgmi shorts', 'crash is live', 'bgmi hindi'] + o['tags']))[:14]}
+    return {'title': f"{o['title']} #bgmi #shorts"[:98], 'description': d, 'tags': fill(o['tags'], o['title'] + ' ' + o['summary'])}
 
 # ---------- the run ----------
 YES, NO = {'ha', 'haa', 'haan', 'han', 'yes', 'y', 'ok', 'हाँ', 'हां', 'हा'}, {'na', 'nahi', 'nhi', 'no', 'n', 'नहीं', 'ना'}
@@ -264,12 +282,50 @@ def sample(dr, root):
     try: download(dr, fs[0], f'{WORK}/sample.bin'); video.run('-i', f'{WORK}/sample.bin', '-vn', '-ac', 1, '-ar', voice.RATE, '-af', 'highpass=f=80,silenceremove=1:0:-40dB,loudnorm=I=-18', '-t', 25, f'{WORK}/sample.wav'); return f'{WORK}/sample.wav'
     except Exception as x: log('voice sample not usable:', type(x).__name__); return None
 SAID = []                                          # lines of the last Shorts of this run
+MIX = ['BGMI Ke {n} Kills Ek Saath, Aakhri Wala Dekho', 'Ek Hi Recording Me {n} Kills, BGMI Kills Mix', '{n} Enemy Aaye Aur {n} Hi Gaye, BGMI Kills', 'BGMI Me {n} Kills Ek Ke Baad Ek', 'Ginte Jao, Pure {n} Kills Hai, BGMI']
+def publish(yt, bk, vids, m, out, slot, name, where, hook):
+    """Uploads one Short and writes it in the sheet."""
+    id = upload(yt, out, m, slot); vids[id] = {'title': m['title'], 'privacy': 'private', 'planned': bool(slot), 'time': slot or now()}
+    bk.add('Shorts', [now().strftime('%d %b %Y'), name, where, m['title'], f'https://www.youtube.com/shorts/{id}', '', 'Scheduled' if slot else 'Check karo', fmt(slot) if slot else '', hook])
+    log('UPLOADED', id, m['title'], fmt(slot) if slot else 'waiting for his ha')
+busy_times = lambda vids: [v['time'] for v in vids.values() if v['planned'] or v['privacy'] == 'public']
+def kill_short(yt, bk, f, src, cuts, vids, cfg, ref):
+    """One Short with all sure kills of the recording. Returns 1 if it was made. A problem here never stops the other Shorts."""
+    ks = []
+    for k in sorted(o['start'] + k for o in cuts for k in o['kills']):
+        if not ks or k - ks[-1] > .8: ks.append(k)
+    if len(ks) < 4: log('kills mix: only', len(ks), 'sure kills'); return 0
+    try:
+        mix, out = f'{WORK}/mix.mp4', f'{WORK}/short.mp4'; at, T = video.kill_mix(src, ks, mix); n = len(at)
+        if n < 4: return 0
+        old = [v['title'].lower() for v in vids.values()]; t = next((x for x in (x.format(n=n) for x in MIX) if not any(q.startswith(x.lower()) for q in old)), MIX[0].format(n=n) + ' Part ' + str(len(old)))
+        o = {'start': 0, 'end': T, 'peak': min(at[-1], T - .5), 'kills': at, 'hook': f'{n} kills ek saath!', 'title': t, 'summary': f'Is recording ke {n} kills ek hi Short me, ek ke baad ek. Aakhri wala zaroor dekhna.', 'tags': ['bgmi kills', 'bgmi kill montage', 'bgmi all kills'], 'captions': [{'start': a, 'end': min(a + 1.4, T), 'text': f'Kill {i}'} for i, a in enumerate(at, 1) if a > 3.2 and (i == n or at[i] - a > 1.4)]}
+        said = commentary(o, mix, ref, f['id'] + '-mix', SAID); SAID[:] = (SAID + (said[2] if said else []))[-24:]; video.render(mix, o, out, said and said[:2])
+    except Exception as x: log('kills mix left out:', type(x).__name__, str(x)[:300]); return 0
+    publish(yt, bk, vids, meta(o), out, free_slot(busy_times(vids), cfg['day']) if cfg['auto'] else None, f['name'], 'sab kills', o['hook']); return 1
+def names(rows): return [cell(r, 1) for r in rows[1:]]
+def extra_meta(x):
+    return {'title': f"{x['title']} #shorts"[:98], 'description': f"{x['summary']}\n\nCRASH is Live par roz BGMI ke naye clips, tips aur live gameplay Hindi me. Channel ko SUBSCRIBE kar lo.\n\n#{x['hash']} #crashislive #shorts", 'tags': fill(x['tags'], x['title'] if x['hash'] == 'bgmitips' else '', POOL if x['hash'] == 'bgmitips' else ['crash is live', 'festival wishes', 'wishes shorts', 'festival status'])}
+def greet(yt, bk, rows, vids, ref):
+    """The Short for a festival in the next two days."""
+    job = special.festival_due(names(rows), now())
+    if not job: return
+    out = f'{WORK}/special.mp4'
+    try: x = special.make_festival(ref, job[0], WORK, out, log)
+    except Exception as e: log('festival Short not made:', type(e).__name__, str(e)[:300]); return
+    publish(yt, bk, vids, extra_meta(x), out, job[1], job[0]['mark'], '', x['hook'])
+def teach(yt, bk, rows, vids, src, ref):
+    """A tips Short over this recording, if the next Wednesday or Saturday has none."""
+    try:
+        job = special.tip_due(names(rows), busy_times(vids), now()); out = f'{WORK}/special.mp4'; x = job and special.make_tips(ref, job[0], src, WORK, out, log)
+    except Exception as e: log('tips Short not made:', type(e).__name__, str(e)[:300]); return
+    if x: publish(yt, bk, vids, extra_meta(x), out, job[1], job[0]['mark'], '', x['hook'])
 def make(yt, bk, f, src, rows, vids, cfg, ref=None):
     """All Shorts of one recording. Returns how many it has now, and a note."""
     dur = video.probe(src)['dur']
     if dur < 20: return 0, 'Recording 20 second se chhoti hai'
     mine = [tuple(map(float, cell(r, 2).split('-'))) for r in rows[1:] if cell(r, 1) == f['name'] and re.fullmatch(r'\d+-\d+', cell(r, 2))]   # made before an interrupted run
-    if len(mine) >= cfg['each']: return len(mine), ''
+    if len(mine) + any(cell(r, 1) == f['name'] and cell(r, 2) == 'sab kills' for r in rows[1:]) >= cfg['each']: return cfg['each'], ''
     cands = video.candidates(src, dur, 8); log('Moments to look at:', [(round(c['start']), round(c['end'])) for c in cands])
     clips = [video.preview(src, c, f'{WORK}/look{i}.mp4') for i, c in enumerate(cands)]
     titles = [re.sub(r'\s*#\w+', '', v['title']) for v in vids.values()]
@@ -288,6 +344,8 @@ def make(yt, bk, f, src, rows, vids, cfg, ref=None):
             fixed += q
         if not fixed: raise RuntimeError('no text survived the second look')
         cuts = fixed
+    mixed = any(cell(r, 1) == f['name'] and cell(r, 2) == 'sab kills' for r in rows[1:]); n += mixed
+    if cfg['mix'] and not mixed and n < cfg['each']: n += kill_short(yt, bk, f, src, cuts, vids, cfg, ref)
     for o in cuts: log(o['score'], round(o['start']), round(o['end']), o['title'], '|', o['what'])
     for o in cuts:
         if n >= cfg['each']: break
@@ -308,6 +366,7 @@ def main(only_check=False):
     root = ensure(dr, ROOT, FOLDER, 'root'); new, done = ensure(dr, NEW, FOLDER, root), ensure(dr, DONE, FOLDER, root); bk = Book(sh, ensure(dr, BOOK, SHEET, root))
     cfg = settings(bk.read('Settings')); rows, recs = bk.read('Shorts'), bk.read('Recordings'); vids = videos_of(yt, pl)
     if only_check:
+        show_settings(bk, bk.read('Settings'))
         approve(yt, bk, rows, vids, cfg); pack(yt, bk, rows, vids, cfg)
         try: channel_tab(bk, vids)
         except Exception as x: log('Channel tab not updated:', type(x).__name__, str(x)[:150])
@@ -320,8 +379,9 @@ def main(only_check=False):
             t = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=cfg['old'])).strftime('%Y-%m-%dT%H:%M:%S')
             for f in dr.files().list(q=f"'{done}' in parents and trashed=false and modifiedTime < '{t}' and mimeType contains 'video/'", fields='files(id,name)').execute(num_retries=5)['files']:
                 dr.files().update(fileId=f['id'], body={'trashed': True}).execute(num_retries=5); log('to Trash:', f['name'])
-        due(todo and waiting < MAX_WAITING); return
-    os.makedirs(WORK, exist_ok=True); began = time.time(); ref = sample(dr, root) if cfg['voice'] and todo else None
+        due(todo and waiting < MAX_WAITING or cfg['auto'] and cfg['wish'] and special.festival_due(names(rows), now())); return
+    os.makedirs(WORK, exist_ok=True); began = time.time(); party = cfg['auto'] and cfg['wish'] and special.festival_due(names(rows), now()); ref = sample(dr, root) if cfg['voice'] and (todo or party) else None
+    if party: greet(yt, bk, rows, vids, ref)
     for f in todo:
         if waiting >= MAX_WAITING or time.time() - began > 75 * 60: break
         row, k = tries.get(f['id'], (0, 0)); src = f'{WORK}/recording'; log('Recording:', f['name'], round(int(f['size']) / 1e6), 'MB')
@@ -332,6 +392,7 @@ def main(only_check=False):
             else: bk.add('Recordings', line); row = next(i for i, r in enumerate(bk.read('Recordings'), 1) if cell(r, 4) == f['id'])
         try:
             download(dr, f, src); n, text = make(yt, bk, f, src, rows, vids, cfg, ref)
+            if cfg['auto'] and cfg['tips'] and n: teach(yt, bk, bk.read('Shorts'), vids, src, ref)
         except Busy as e: log('Stopped for now, the next run tries again:', e); note(0, 'Service busy, apne aap dobara try hogi', k); return
         except Exception as e:
             log('failed:', type(e).__name__, str(e)[:800]); note(0, f'Nahi ban payi ({type(e).__name__}), koshish {k + 1} / 3', k + 1); continue

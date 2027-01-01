@@ -1,0 +1,574 @@
+{
+ "how": "festivals: [tareekh (ya sirf mahina-din, har saal same), bada naam, Hindi naam, Roman naam, design, do rang, aakhir ki awaaz]. \"=\" se shuru ho to poori line waise hi. Design: fireworks diyas petals colours kites snow hearts tricolour. Naye saal ki tareekhein har saal jodni hain. tips: [screen ki line, awaaz ki line].",
+ "wish": "क्रैश इज़ लाइव की तरफ से, आपको और आपके परिवार को ढेर सारा प्यार!",
+ "bye": "ऐसी और वीडियो के लिए, चैनल को सब्सक्राइब कर लेना!",
+ "tips_bye": "ये टिप्स काम आएं, तो चैनल को सब्सक्राइब कर लेना!",
+ "festivals": [
+  [
+   "01-01",
+   "Happy New Year {y}",
+   "नए साल",
+   "Naye Saal",
+   "fireworks",
+   "12063a",
+   "5a1a7a"
+  ],
+  [
+   "2027-01-13",
+   "Happy Lohri",
+   "लोहड़ी",
+   "Lohri",
+   "fireworks",
+   "3a0a06",
+   "b04210"
+  ],
+  [
+   "2027-01-15",
+   "Happy Makar Sankranti",
+   "मकर संक्रांति",
+   "Makar Sankranti",
+   "kites",
+   "0a4a8a",
+   "e08a2a"
+  ],
+  [
+   "01-26",
+   "Happy Republic Day",
+   "गणतंत्र दिवस",
+   "Gantantra Diwas",
+   "tricolour",
+   "06123a",
+   "1a3a7a",
+   "जय हिंद!"
+  ],
+  [
+   "2027-02-11",
+   "Happy Basant Panchami",
+   "बसंत पंचमी",
+   "Basant Panchami",
+   "petals",
+   "5a3a00",
+   "d09a10"
+  ],
+  [
+   "02-14",
+   "Happy Valentine's Day",
+   "=प्यार बांटते रहो",
+   "=Pyaar Baantte Raho",
+   "hearts",
+   "3a0418",
+   "a01a4a",
+   "=दोस्तों, आप सबको वैलेंटाइन डे की बहुत बहुत शुभकामनाएं!"
+  ],
+  [
+   "2027-03-06",
+   "Happy Maha Shivratri",
+   "महाशिवरात्रि",
+   "Maha Shivratri",
+   "petals",
+   "060a2a",
+   "2a3a8a",
+   "हर हर महादेव!"
+  ],
+  [
+   "03-08",
+   "Happy Women's Day",
+   "=महिला दिवस की शुभकामनाएं",
+   "=Mahila Diwas Ki Shubhkamnayein",
+   "petals",
+   "3a0a3a",
+   "a03a8a",
+   "=दोस्तों, सभी महिलाओं को महिला दिवस की बहुत बहुत शुभकामनाएं!"
+  ],
+  [
+   "2027-03-10",
+   "Eid Mubarak",
+   "=ईद मुबारक",
+   "=Eid Ul Fitr Mubarak",
+   "fireworks",
+   "03241a",
+   "0a6a4a",
+   "=दोस्तों, आप सबको ईद की बहुत बहुत मुबारकबाद!"
+  ],
+  [
+   "2027-03-22",
+   "Happy Holi",
+   "होली",
+   "Holi",
+   "colours",
+   "2a0a4a",
+   "7a1a6a",
+   "बुरा ना मानो, होली है!"
+  ],
+  [
+   "2027-04-07",
+   "Happy Navratri",
+   "=चैत्र नवरात्रि की शुभकामनाएं",
+   "=Chaitra Navratri Ki Shubhkamnayein",
+   "petals",
+   "3a0404",
+   "a81a1a",
+   "=दोस्तों, आप सबको नवरात्रि की बहुत बहुत शुभकामनाएं! जय माता दी!"
+  ],
+  [
+   "2027-04-14",
+   "Happy Baisakhi",
+   "बैसाखी",
+   "Baisakhi",
+   "petals",
+   "4a2a00",
+   "d08a1a"
+  ],
+  [
+   "2027-04-15",
+   "Happy Ram Navami",
+   "राम नवमी",
+   "Ram Navami",
+   "petals",
+   "4a1400",
+   "d05a0a",
+   "जय श्री राम!"
+  ],
+  [
+   "2027-04-20",
+   "Happy Hanuman Jayanti",
+   "हनुमान जयंती",
+   "Hanuman Jayanti",
+   "petals",
+   "4a0a00",
+   "c8400a"
+  ],
+  [
+   "2027-05-09",
+   "Happy Mother's Day",
+   "=मां को सलाम",
+   "=Maa Ko Salaam",
+   "hearts",
+   "3a0a2a",
+   "b03a6a",
+   "=दोस्तों, दुनिया की हर मां को मदर्स डे की बहुत बहुत शुभकामनाएं!"
+  ],
+  [
+   "2027-05-17",
+   "Eid Al Adha Mubarak",
+   "=बकरीद मुबारक",
+   "=Bakrid Mubarak",
+   "fireworks",
+   "03241a",
+   "0a6a4a",
+   "=दोस्तों, आप सबको ईद की बहुत बहुत मुबारकबाद!"
+  ],
+  [
+   "2027-05-20",
+   "Happy Buddha Purnima",
+   "बुद्ध पूर्णिमा",
+   "Buddha Purnima",
+   "petals",
+   "2a1a00",
+   "a8781a"
+  ],
+  [
+   "2027-06-20",
+   "Happy Father's Day",
+   "=पापा को सलाम",
+   "=Papa Ko Salaam",
+   "hearts",
+   "04183a",
+   "1a5a9a",
+   "=दोस्तों, दुनिया के हर पापा को फादर्स डे की बहुत बहुत शुभकामनाएं!"
+  ],
+  [
+   "2027-07-05",
+   "Happy Rath Yatra",
+   "रथ यात्रा",
+   "Jagannath Rath Yatra",
+   "petals",
+   "4a0a04",
+   "c8701a",
+   "जय जगन्नाथ!"
+  ],
+  [
+   "08-15",
+   "Happy Independence Day",
+   "स्वतंत्रता दिवस",
+   "Swatantrata Diwas",
+   "tricolour",
+   "06123a",
+   "1a3a7a",
+   "जय हिंद!"
+  ],
+  [
+   "2027-08-17",
+   "Happy Raksha Bandhan",
+   "रक्षाबंधन",
+   "Raksha Bandhan",
+   "petals",
+   "3a0420",
+   "b02a5a"
+  ],
+  [
+   "2027-08-25",
+   "Happy Janmashtami",
+   "जन्माष्टमी",
+   "Krishna Janmashtami",
+   "petals",
+   "040a3a",
+   "1a4aa8",
+   "जय श्री कृष्णा!"
+  ],
+  [
+   "2027-09-04",
+   "Happy Ganesh Chaturthi",
+   "गणेश चतुर्थी",
+   "Ganesh Chaturthi",
+   "petals",
+   "4a0a04",
+   "d0501a",
+   "गणपति बप्पा मोरया!"
+  ],
+  [
+   "09-05",
+   "Happy Teachers' Day",
+   "=शिक्षक दिवस की शुभकामनाएं",
+   "=Shikshak Diwas Ki Shubhkamnayein",
+   "petals",
+   "042a2a",
+   "1a7a7a",
+   "=दोस्तों, सभी टीचर्स को शिक्षक दिवस की बहुत बहुत शुभकामनाएं!"
+  ],
+  [
+   "2027-09-30",
+   "Happy Navratri",
+   "=शारदीय नवरात्रि की शुभकामनाएं",
+   "=Shardiya Navratri Ki Shubhkamnayein",
+   "petals",
+   "3a0404",
+   "a81a1a",
+   "=दोस्तों, आप सबको नवरात्रि की बहुत बहुत शुभकामनाएं! जय माता दी!"
+  ],
+  [
+   "10-02",
+   "Gandhi Jayanti",
+   "गांधी जयंती",
+   "Gandhi Jayanti",
+   "tricolour",
+   "06123a",
+   "1a3a7a"
+  ],
+  [
+   "2027-10-09",
+   "Happy Dussehra",
+   "दशहरा",
+   "Dussehra",
+   "fireworks",
+   "3a0a00",
+   "b8400a"
+  ],
+  [
+   "2027-10-18",
+   "Happy Karwa Chauth",
+   "करवा चौथ",
+   "Karwa Chauth",
+   "hearts",
+   "2a0414",
+   "901a3a"
+  ],
+  [
+   "2027-10-27",
+   "Happy Dhanteras",
+   "धनतेरस",
+   "Dhanteras",
+   "diyas",
+   "2a1000",
+   "8a4a0a"
+  ],
+  [
+   "2027-10-29",
+   "Happy Diwali",
+   "दिवाली",
+   "Diwali",
+   "diyas",
+   "14042a",
+   "5a1a5a"
+  ],
+  [
+   "2027-10-31",
+   "Happy Bhai Dooj",
+   "भाई दूज",
+   "Bhai Dooj",
+   "petals",
+   "3a0420",
+   "b02a5a"
+  ],
+  [
+   "2027-11-04",
+   "Happy Chhath Puja",
+   "छठ पूजा",
+   "Chhath Puja",
+   "diyas",
+   "3a1000",
+   "d0601a",
+   "जय छठी मैया!"
+  ],
+  [
+   "2027-11-14",
+   "Happy Guru Nanak Jayanti",
+   "गुरु नानक जयंती",
+   "Gurpurab",
+   "diyas",
+   "04143a",
+   "b06a0a"
+  ],
+  [
+   "12-25",
+   "Merry Christmas",
+   "क्रिसमस",
+   "Christmas",
+   "snow",
+   "042a14",
+   "8a1420"
+  ]
+ ],
+ "tips": [
+  {
+   "key": "recoil",
+   "title": "BGMI Recoil Control Tips: 3 Tricks Beginners Ke Liye",
+   "hook": "Recoil control ki 3 tips",
+   "say": "बीजीएमआई में गन बहुत हिलती है? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Fire karte waqt ungli neeche kheencho",
+     "पहली, फायर करते समय उंगली को धीरे धीरे नीचे खींचो।"
+    ],
+    [
+     "Door ke enemy par tap ya burst fire",
+     "दूसरी, दूर के दुश्मन पर पूरा स्प्रे नहीं, छोटे छोटे बर्स्ट मारो।"
+    ],
+    [
+     "Compensator aur vertical grip lagao",
+     "तीसरी, कम्पेनसेटर और वर्टिकल ग्रिप मिले, तो ज़रूर लगाओ।"
+    ]
+   ]
+  },
+  {
+   "key": "headshot",
+   "title": "BGMI Headshot Tips: 3 Cheezein Jo Aim Badha De",
+   "hook": "Headshot ki 3 tips",
+   "say": "हेडशॉट नहीं लगते? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Crosshair sir ke level par rakho",
+     "पहली, चलते समय भी निशाना सिर की ऊंचाई पर रखो।"
+    ],
+    [
+     "Peek karne se pehle aim set karo",
+     "दूसरी, बाहर झांकने से पहले ही निशाना सही जगह रखो।"
+    ],
+    [
+     "Roz Training Ground me 10 minute",
+     "तीसरी, रोज़ दस मिनट ट्रेनिंग ग्राउंड में प्रैक्टिस करो।"
+    ]
+   ]
+  },
+  {
+   "key": "landing",
+   "title": "BGMI Landing Tips: Sabse Pehle Loot Kaise Uthaye",
+   "hook": "Fast landing ki 3 tips",
+   "say": "सबसे पहले लूट चाहिए? लैंडिंग की ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Map par pehle se marker lagao",
+     "पहली, कूदने से पहले मैप पर मार्कर लगा लो।"
+    ],
+    [
+     "Seedha neeche dive karke speed lo",
+     "दूसरी, नीचे की तरफ डाइव करो, स्पीड ज़्यादा मिलेगी।"
+    ],
+    [
+     "Land hote hi pehle gun, phir armour",
+     "तीसरी, उतरते ही पहले गन उठाओ, फिर वेस्ट और हेलमेट।"
+    ]
+   ]
+  },
+  {
+   "key": "zone",
+   "title": "BGMI Zone Tips: Last Circle Tak Kaise Pahuche",
+   "hook": "Zone ki 3 tips",
+   "say": "ज़ोन में फंस जाते हो? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Zone band hone se pehle niklo",
+     "पहली, ज़ोन बंद होने से पहले ही निकल जाओ।"
+    ],
+    [
+     "Gaadi zone ke kinare ke liye bacha ke rakho",
+     "दूसरी, एक गाड़ी रोटेशन के लिए बचाकर रखो।"
+    ],
+    [
+     "Ridge ya patthar ki aad me chalo",
+     "तीसरी, खुले मैदान में नहीं, आड़ लेकर चलो।"
+    ]
+   ]
+  },
+  {
+   "key": "tdm",
+   "title": "BGMI TDM Tips: Zyada Kills Lene Ke 3 Tarike",
+   "hook": "TDM ki 3 tips",
+   "say": "टीडीएम में किल नहीं मिलते? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Ek hi jagah se baar baar peek mat karo",
+     "पहली, एक ही जगह से बार बार मत झांको।"
+    ],
+    [
+     "Kill ke baad turant reload aur jagah badlo",
+     "दूसरी, किल के बाद रीलोड करो और जगह बदल लो।"
+    ],
+    [
+     "Enemy ka spawn side yaad rakho",
+     "तीसरी, दुश्मन किधर से आता है, ये याद रखो।"
+    ]
+   ]
+  },
+  {
+   "key": "sound",
+   "title": "BGMI Footstep Tips: Sunkar Enemy Kaise Dhundhe",
+   "hook": "Footstep ki 3 tips",
+   "say": "दुश्मन पहले दिख जाए, ऐसा चाहिए? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Earphone lagakar khelo",
+     "पहली, ईयरफोन लगाकर खेलो, दिशा साफ पता चलेगी।"
+    ],
+    [
+     "Ghar me ghusne se pehle 2 second ruko",
+     "दूसरी, घर में घुसने से पहले दो सेकंड रुककर सुनो।"
+    ],
+    [
+     "Chupke se jana ho to walk ya crouch karo",
+     "तीसरी, चुपके से जाना हो, तो दौड़ो मत, झुककर चलो।"
+    ]
+   ]
+  },
+  {
+   "key": "grenade",
+   "title": "BGMI Grenade Tips: Sahi Throw Ke 3 Tarike",
+   "hook": "Grenade ki 3 tips",
+   "say": "ग्रेनेड सही नहीं गिरता? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Pin nikalkar thoda ruko, phir phenko",
+     "पहली, पिन निकालकर थोड़ा रुको, फिर फेंको, दुश्मन भाग नहीं पाएगा।"
+    ],
+    [
+     "Trajectory line dekhkar angle set karo",
+     "दूसरी, लाइन देखकर एंगल सेट करो।"
+    ],
+    [
+     "Ghar ya patthar ke peeche wale enemy par use karo",
+     "तीसरी, जो दुश्मन आड़ में बैठा है, उसी पर ग्रेनेड मारो।"
+    ]
+   ]
+  },
+  {
+   "key": "cover",
+   "title": "BGMI Cover Tips: Fight Me Zinda Kaise Rahe",
+   "hook": "Cover ki 3 tips",
+   "say": "फाइट में जल्दी मर जाते हो? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Goli lagte hi pehle cover lo",
+     "पहली, गोली लगते ही पहले आड़ लो, फिर सोचो।"
+    ],
+    [
+     "Peek and fire on karke khelo",
+     "दूसरी, पीक एंड फायर से झांककर गोली मारो।"
+    ],
+    [
+     "Smoke hamesha 2 ya 3 rakho",
+     "तीसरी, बैग में दो तीन स्मोक हमेशा रखो।"
+    ]
+   ]
+  },
+  {
+   "key": "sniper",
+   "title": "BGMI Sniping Tips: M24 Se Hit Kaise Kare",
+   "hook": "Sniping ki 3 tips",
+   "say": "स्नाइपर से गोली मिस हो जाती है? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Bhaagte enemy ke thoda aage nishana lo",
+     "पहली, भागते दुश्मन के थोड़ा आगे निशाना लो।"
+    ],
+    [
+     "Saans rokne wala button use karo",
+     "दूसरी, निशाना लगाते समय सांस रोकने वाला बटन दबाओ।"
+    ],
+    [
+     "Har shot ke baad jagah badlo",
+     "तीसरी, हर शॉट के बाद अपनी जगह बदलो।"
+    ]
+   ]
+  },
+  {
+   "key": "heal",
+   "title": "BGMI Healing Tips: Sahi Time Par Heal Kaise Kare",
+   "hook": "Healing ki 3 tips",
+   "say": "हील करते हुए मर जाते हो? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Pehle aad, phir heal",
+     "पहली, पहले आड़ लो, फिर हील करो।"
+    ],
+    [
+     "Khule me ho to smoke dalkar heal karo",
+     "दूसरी, खुले में हो, तो स्मोक डालकर हील करो।"
+    ],
+    [
+     "Energy drink aur painkiller pehle se le lo",
+     "तीसरी, फाइट से पहले एनर्जी ड्रिंक या पेनकिलर ले लो।"
+    ]
+   ]
+  },
+  {
+   "key": "squad",
+   "title": "BGMI Squad Tips: Team Ke Saath Kaise Khele",
+   "hook": "Squad ki 3 tips",
+   "say": "स्क्वॉड में हार जाते हो? ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Enemy dikhe to turant mark karo",
+     "पहली, दुश्मन दिखे तो तुरंत मार्क करो।"
+    ],
+    [
+     "Saath raho, par ek hi jagah mat baitho",
+     "दूसरी, टीम के पास रहो, पर सब एक ही जगह मत बैठो।"
+    ],
+    [
+     "Revive se pehle smoke dalo",
+     "तीसरी, साथी को उठाने से पहले स्मोक डालो।"
+    ]
+   ]
+  },
+  {
+   "key": "settings",
+   "title": "BGMI Settings Tips: Game Smooth Kaise Chale",
+   "hook": "Settings ki 3 tips",
+   "say": "गेम अटकता है? सेटिंग की ये तीन टिप्स सुनो!",
+   "tips": [
+    [
+     "Graphics Smooth, frame rate sabse zyada",
+     "पहली, ग्राफिक्स स्मूद रखो और फ्रेम रेट सबसे ज़्यादा।"
+    ],
+    [
+     "Khelne se pehle background apps band karo",
+     "दूसरी, खेलने से पहले बाकी ऐप्स बंद कर दो।"
+    ],
+    [
+     "Sensitivity ek baar set karke baar baar mat badlo",
+     "तीसरी, सेंसिटिविटी एक बार सेट करके बार बार मत बदलो।"
+    ]
+   ]
+  }
+ ]
+}

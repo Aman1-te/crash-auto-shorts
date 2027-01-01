@@ -62,9 +62,9 @@ def ready():
     if os.path.exists(PY): return
     subprocess.run([sys.executable, '-m', 'venv', ENV], check=True); pip = [PY, '-m', 'pip', 'install', '-q']
     subprocess.run(pip + ['torch==2.6.0', 'torchaudio==2.6.0', '--index-url', 'https://download.pytorch.org/whl/cpu'], check=True); subprocess.run(pip + ['chatterbox-tts==0.1.7', 'setuptools<81', 'soundfile'], check=True)
-def make(ref, at, dur, seed, work, log, used=()):
-    """Returns (voice track, words for the captions, lines used), or None."""
-    ready(); lines, said = script(at, dur, seed, used); d = f'{work}/voice'; os.makedirs(d, exist_ok=True); ok = {}
+def say(ref, lines, work, log):
+    """Makes the sound of [(what, second, text)]. Returns {line number: file}, only with the lines that are clear."""
+    ready(); d = f'{work}/voice'; os.makedirs(d, exist_ok=True); ok = {}
     for turn in range(3):                               # an unclear line gets two more tries
         todo = [i for i in range(len(lines)) if i not in ok]
         if not todo: break
@@ -75,8 +75,9 @@ def make(ref, at, dur, seed, work, log, used=()):
             q = f'{d}/{i}.wav'
             subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{d}/{i}-{turn}.wav', '-af', 'silenceremove=1:0:-42dB,areverse,silenceremove=1:0:-42dB,areverse,highpass=f=80,acompressor=threshold=-18dB:ratio=3:attack=5:release=80,loudnorm=I=-15:TP=-1.5,aresample=48000', '-ac', '1', q], check=True)
             if good(q, lines[i][2]): ok[i] = q
-    put = place([(lines[i], ok[i], seconds(ok[i])) for i in sorted(ok)], at, dur); log(f'voice: {len(lines)} lines, {len(ok)} clear, {len(put)} placed')
-    if not put: return None
+    return ok
+def mix(put, dur, work):
+    """One track from [(file, start, tempo, text, length)], and its words with their times."""
     args, f = [], []
     for n, (p, a, tempo, _, _) in enumerate(put): args += ['-i', p]; f.append(f'[{n}:a]atempo={tempo},adelay={int(a * 1000)}:all=1[v{n}]')
     out = f'{work}/voice.wav'; subprocess.run(['ffmpeg', '-y', '-v', 'error', *args, '-filter_complex', ';'.join(f) + ';' + ''.join(f'[v{n}]' for n in range(len(put))) + f'amix=inputs={len(put)}:normalize=0:dropout_transition=0,apad,atrim=0:{dur:.3f}[a]', '-map', '[a]', '-ar', '48000', out], check=True)
@@ -84,5 +85,10 @@ def make(ref, at, dur, seed, work, log, used=()):
     for _, a, _, line, d_ in put:
         ws = line.split(); total = sum(len(w) + 1 for w in ws); x = a
         for w in ws: y = x + d_ * (len(w) + 1) / total; words.append((x, y, w)); x = y
-    return out, words, said
+    return out, words
+def make(ref, at, dur, seed, work, log, used=()):
+    """Returns (voice track, words for the captions, lines used), or None."""
+    lines, said = script(at, dur, seed, used); ok = say(ref, lines, work, log)
+    put = place([(lines[i], ok[i], seconds(ok[i])) for i in sorted(ok)], at, dur); log(f'voice: {len(lines)} lines, {len(ok)} clear, {len(put)} placed')
+    return (*mix(put, dur, work), said) if put else None
 if __name__ == '__main__' and sys.argv[1:2] == ['speak']: speak(sys.argv[2])

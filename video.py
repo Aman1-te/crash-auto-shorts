@@ -105,3 +105,28 @@ def render(src, o, out, voice=None):
     run(*ins, '-filter_complex', fc, '-map', '[vo]', '-map', '[ao]', '-t', f'{T:.2f}', '-r', 30, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 20, '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out)
     p = probe(out)
     if abs(p['dur'] - T) > 1 or (p['w'], p['h']) != (W, H): raise RuntimeError(f'the Short came out wrong: {p}')
+def base(src, a, T, out):
+    """A stretch of a recording in the channel's frame, without any text: the background of a tips Short."""
+    i = probe(src); tmp = os.path.dirname(out); top = (H - GAME) // 2; frame(f'{tmp}/frame.png')
+    if i['w'] > i['h']: game, y = f"[a]crop='min(iw,ih)':ih,scale={GAME}:{GAME}:flags=bicubic[g]", top
+    else: game, y = f'[a]scale={W}:{H}:force_original_aspect_ratio=decrease[g]', '(H-h)/2'
+    fc = f"[0:v:0]setpts=PTS-STARTPTS,fps=30,split[a][b];[b]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,gblur=sigma=14,eq=brightness=-0.16:saturation=1.25,scale={W}:{H}[bg];{game};[bg][g]overlay=(W-w)/2:{y}[v0];[v0][1:v]overlay=0:0,format=yuv420p[vo]"
+    snd = ['-map', '0:a:0'] if i['audio'] else ['-f', 'lavfi', '-t', f'{T:.2f}', '-i', 'anullsrc=r=48000:cl=stereo']
+    pre = ['-ss', f'{a:.2f}', '-t', f'{T:.2f}', '-i', src, '-i', f'{tmp}/frame.png']
+    if i['audio']: run(*pre, '-filter_complex', fc, '-map', '[vo]', *snd, '-t', f'{T:.2f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 18, '-c:a', 'aac', out)
+    else: run(*pre, *snd, '-filter_complex', fc, '-map', '[vo]', '-map', '2:a', '-t', f'{T:.2f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 18, '-c:a', 'aac', out)
+def kill_mix(src, kills, out, limit=50.):
+    """All sure kills of a recording one after the other, each with the seconds that lead to it. Returns (second of every kill, length)."""
+    dur = probe(src)['dur']; seg = []
+    for k in sorted(kills):
+        a, b = max(0, k - 3.2), min(dur, k + 1.5)
+        if seg and a <= seg[-1][1] + .4: seg[-1][1] = b; seg[-1][2].append(k)
+        else: seg.append([a, b, [k]])
+    while sum(b - a for a, b, _ in seg) > limit and len(seg) > 1: seg.pop(0)      # the last fights are the best ones
+    audio = probe(src)['audio']; at, t, parts = [], 0., []
+    for n, (a, b, ks) in enumerate(seg):
+        p = f'{os.path.dirname(out)}/mix{n}.mp4'; parts.append(p)
+        run('-ss', f'{a:.2f}', '-t', f'{b - a:.2f}', '-i', src, '-map', '0:v:0', *(['-map', '0:a:0'] if audio else []), '-vf', 'fps=30,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', 16, '-c:a', 'aac', '-ar', 48000, '-ac', 2, p)
+        at += [round(t + k - a, 2) for k in ks]; t += probe(p)['dur']
+    open(out + '.txt', 'w').write(''.join(f"file '{p}'\n" for p in parts)); run('-f', 'concat', '-safe', 0, '-i', out + '.txt', '-c', 'copy', out)
+    return at, probe(out)['dur']
