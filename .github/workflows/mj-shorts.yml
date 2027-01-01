@@ -43,7 +43,7 @@ jobs:
           tar -xzf /tmp/c.tgz
           if [ -s /tmp/state.json ]; then cp /tmp/state.json mj/state.json; fi
           git config user.name mj-bot; git config user.email bot@users.noreply.github.com
-          git add mj; git commit -qm "MJ Shorts: code" || true
+          git add mj *.py *.json fonts 2>/dev/null || git add mj; git commit -qm "New code" || true
           git pull -q --rebase; git push -q
       - uses: actions/setup-python@v5
         with:
