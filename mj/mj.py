@@ -35,7 +35,7 @@ def ask(prompt, heat=.7):
     ms = sorted([n for n in names() if re.fullmatch(r'gemini-[\d.]+-flash', n)], key=ver, reverse=True)[:5]
     for turn in range(3):
         for m in ms:
-            try: r = requests.post(f'{GEM}models/{m}:generateContent', headers=H(), timeout=300, json={'contents': [{'role': 'user', 'parts': [{'text': prompt}]}], 'generationConfig': {'temperature': heat, 'responseMimeType': 'application/json'}})
+            try: r = requests.post(f'{GEM}models/{m}:generateContent', headers=H(), timeout=120, json={'contents': [{'role': 'user', 'parts': [{'text': prompt}]}], 'generationConfig': {'temperature': heat, 'responseMimeType': 'application/json'}})
             except requests.RequestException as x: log('Gemini', m, type(x).__name__); continue
             if not r.ok: log('Gemini', m, why(r)); continue
             t = ''.join(p.get('text', '') for p in ((r.json().get('candidates') or [{}])[0]).get('content', {}).get('parts', []) if not p.get('thought'))
